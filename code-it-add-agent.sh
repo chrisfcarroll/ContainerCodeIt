@@ -123,7 +123,8 @@ If it passes the gate:
    prompt interactively and for non-interactive (headless) runs.
 2. Add agents/$name/ following the format in README.md ("Agents") and the existing
    agents/opencode and agents/claude:
-   - config (key=value): AGENT_NAME, AGENT_SHORT, AGENT_COMMAND, AGENT_BINARY,
+   - config (key=value): AGENT_NAME, AGENT_SHORT (leave empty: short flags are
+     built into the launchers; use AGENT_ALIASES instead), AGENT_COMMAND, AGENT_BINARY,
      AGENT_INSTALL, AGENT_CONFIG_LABEL, AGENT_STATE_DIRS, AGENT_STATE_FILES, and the
      four AGENT_CMD_* prompt-translation templates.
      If its command name differs from the agent name, set AGENT_ALIASES to it

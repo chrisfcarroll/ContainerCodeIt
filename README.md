@@ -401,7 +401,7 @@ Each agent is a directory, `agents/<name>/`, so adding one needs no script chang
   | Key | Meaning |
   |---|---|
   | `AGENT_NAME` | The agent's name, the same as its directory |
-  | `AGENT_SHORT` | Its shortcut letter, shown by `--list-agents` (may be empty) |
+  | `AGENT_SHORT` | Built-in shortcut letter (`c` for claude, `o` for opencode), shown by `--list-agents`. Leave empty for new agents (short flags are built into the launchers); use `AGENT_ALIASES` instead |
   | `AGENT_ALIASES` | Optional space-separated other names that `--agent`, `code-it-build --agent` and `code-it-defaults` take for it, shown by `--list-agents`: `agy` for antigravity-cli, `oc` for opencode |
   | `AGENT_COMMAND` | Its command on the host, used by first-run to detect it |
   | `AGENT_BINARY` | Its absolute path in the image |
