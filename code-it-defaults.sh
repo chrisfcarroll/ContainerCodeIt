@@ -163,11 +163,11 @@ json_editable() {
 
 # json_set FILE KEY VALUE: set the top-level KEY of the JSON object in FILE to the
 # string VALUE, creating FILE if absent and otherwise preserving the rest. Uses jq
-# when it is installed; otherwise edits lines, which only works for the pretty
+# or python3 when installed; otherwise edits lines, which only works for the pretty
 # one-key-per-line objects code-it writes. Returns 1, with a warning, if the file
 # cannot be edited safely.
 json_set() {
-    local file="$1" key="$2" value="$3" tmp line found=false comma=""
+    local file="$1" key="$2" value="$3" tmp line found=false comma="" escaped
     if [[ -f "$file" ]] && command -v jq >/dev/null 2>&1; then
         tmp=$(mktemp "${TMPDIR:-/tmp}/code-it-defaults.XXXXXX") || tmp=""
         if [[ -n "$tmp" ]] && jq --arg k "$key" --arg v "$value" '.[$k] = $v' "$file" > "$tmp" 2>/dev/null; then
@@ -175,54 +175,80 @@ json_set() {
             return 0
         fi
         [[ -n "$tmp" ]] && rm -f "$tmp"
+        # Fall through
+    fi
+    if [[ -f "$file" ]] && command -v python3 >/dev/null 2>&1; then
+        tmp=$(mktemp "${TMPDIR:-/tmp}/code-it-defaults.XXXXXX") || tmp=""
+        if [[ -n "$tmp" ]] && python3 - "$file" "$key" "$value" > "$tmp" 2>/dev/null <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
+    obj = json.load(f)
+if not isinstance(obj, dict):
+    sys.exit(1)
+obj[sys.argv[2]] = sys.argv[3]
+print(json.dumps(obj, indent=2))
+EOF
+        then
+            mv "$tmp" "$file"
+            return 0
+        fi
+        [[ -n "$tmp" ]] && rm -f "$tmp"
         # Fall through to line editing
     fi
     if [[ -f "$file" ]] && ! json_editable "$file"; then
-        echo "Warning: Cannot edit $file safely (no jq found, and the JSON is not one key per line)." >&2
+        echo "Warning: Cannot edit $file safely (no jq or python3 found, and the JSON is not one key per line)." >&2
         echo "    Add \"$key\": \"$value\" to it by hand." >&2
         return 1
     fi
+    escaped=${value//\\/\\\\}
+    escaped=${escaped//\"/\\\"}
     tmp="$file.tmp"
     local -a lines=() out=()
     if [[ -f "$file" ]]; then
         while IFS= read -r line || [[ -n "$line" ]]; do
             lines+=("${line%$'\r'}")
         done < "$file"
-        # The opening brace must be alone on its first line (json_editable checked)
-        # and the closing brace on its own last line, for the insert below to be safe
-        line=$(printf '%s\n' "${lines[${#lines[@]} - 1]}" | tr -d '[:space:]')
-        if [[ "$line" != "}" ]]; then
-            echo "Warning: Cannot edit $file safely (no jq found, and the JSON is not one key per line)." >&2
-            echo "    Add \"$key\": \"$value\" to it by hand." >&2
-            return 1
+        if [[ ${#lines[@]} -gt 0 ]]; then
+            # The opening brace must be alone on its first line (json_editable checked)
+            # and the closing brace on its own last line, for the insert below to be safe
+            line=$(printf '%s\n' "${lines[${#lines[@]} - 1]}" | tr -d '[:space:]')
+            if [[ "$line" != "}" ]]; then
+                echo "Warning: Cannot edit $file safely (no jq or python3 found, and the JSON is not one key per line)." >&2
+                echo "    Add \"$key\": \"$value\" to it by hand." >&2
+                return 1
+            fi
         fi
     fi
     if [[ ${#lines[@]} -eq 0 ]]; then
-        printf '{\n  "%s": "%s"\n}\n' "$key" "$value" > "$tmp"
+        printf '{\n  "%s": "%s"\n}\n' "$key" "$escaped" > "$tmp"
     else
-        local inserted=false
+        # Scan first so we know whether the key already exists (replace in place)
+        # and whether the object already has any keys (needs a trailing comma on insert).
+        local has_other_keys=false i trimmed
         for i in "${!lines[@]}"; do
             line="${lines[i]}"
             if [[ "$line" =~ ^([[:space:]]*)\"$key\"[[:space:]]*: ]]; then
+                found=true
+            elif (( i > 0 && i < ${#lines[@]} - 1 )); then
+                trimmed=$(printf '%s' "$line" | tr -d '[:space:]')
+                [[ -n "$trimmed" ]] && has_other_keys=true
+            fi
+        done
+        for i in "${!lines[@]}"; do
+            line="${lines[i]}"
+            if [[ "$found" == true && "$line" =~ ^([[:space:]]*)\"$key\"[[:space:]]*: ]]; then
                 comma=""
                 [[ "$line" == *, ]] && comma=","
-                out+=("$(printf '%s"%s": "%s"%s' "${BASH_REMATCH[1]}" "$key" "$value" "$comma")")
-                found=true
+                out+=("$(printf '%s"%s": "%s"%s' "${BASH_REMATCH[1]}" "$key" "$escaped" "$comma")")
             else
                 out+=("$line")
-                if [[ "$i" -eq 0 && "$found" == false && "$inserted" == false ]]; then
-                    # The opening brace: a new key goes right after it, with a trailing
-                    # comma, which is valid whatever the other keys' values look like
-                    out+=("$(printf '  "%s": "%s",' "$key" "$value")")
-                    inserted=true
+                if [[ "$i" -eq 0 && "$found" == false ]]; then
+                    comma=""
+                    [[ "$has_other_keys" == true ]] && comma=","
+                    out+=("$(printf '  "%s": "%s"%s' "$key" "$escaped" "$comma")")
                 fi
             fi
         done
-        if [[ "$found" == false && "$inserted" == false ]]; then
-            # An object with no keys: the new key is the only one, so no comma
-            local -a body=("${out[@]:0:${#out[@]}-1}")
-            out=(${body[@]+"${body[@]}"} "$(printf '  "%s": "%s"' "$key" "$value")" "${out[${#out[@]} - 1]}")
-        fi
         for line in "${out[@]}"; do printf '%s\n' "$line"; done > "$tmp"
     fi
     mv "$tmp" "$file"

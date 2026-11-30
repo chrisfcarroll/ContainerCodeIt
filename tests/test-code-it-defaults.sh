@@ -518,6 +518,31 @@ grep -q '^default-runtime=' "$rt_d/defaults"
 [[ "$?" != "0" ]]; assert "interactive none clears the runtime" "$?"
 
 # ---------------------------------------------------------------------------
+echo "No-jq JSON editing: updating existing key, empty pretty object, escaping"
+nojq_d="$tmp/nojq-json"
+mkdir -p "$nojq_d/.claude"
+printf '{\n  "theme": "dark",\n  "model": "old-model"\n}\n' > "$nojq_d/.claude/settings.json"
+out=$(PATH="$clean_path" "$defaults" -s "$nojq_d" --model 'claude=new-model' 2>&1)
+assert "updating existing key without jq exits 0" "$?"
+[[ "$(grep -c '"model"' "$nojq_d/.claude/settings.json")" == "1" ]]; assert "updating existing key does not duplicate the key" "$?"
+grep -q '"model": "new-model"' "$nojq_d/.claude/settings.json"; assert "existing key gets new value" "$?"
+grep -q '"theme": "dark"' "$nojq_d/.claude/settings.json"; assert "other keys survive update" "$?"
+valid_json "$nojq_d/.claude/settings.json"
+[[ "$?" != "1" ]]; assert "updated existing-key JSON is valid" "$?"
+
+printf '{\n}\n' > "$nojq_d/.claude/settings.json"
+out=$(PATH="$clean_path" "$defaults" -s "$nojq_d" --model 'claude=opus' 2>&1)
+assert "inserting into empty pretty object without jq exits 0" "$?"
+valid_json "$nojq_d/.claude/settings.json"
+[[ "$?" != "1" ]]; assert "empty pretty object stays valid JSON (no trailing comma)" "$?"
+
+printf '{\n}\n' > "$nojq_d/.claude/settings.json"
+out=$(PATH="$clean_path" "$defaults" -s "$nojq_d" --model 'claude=a"b\c' 2>&1)
+assert "setting model with quote and backslash without jq exits 0" "$?"
+valid_json "$nojq_d/.claude/settings.json"
+[[ "$?" != "1" ]]; assert "escaped model produces valid JSON" "$?"
+
+# ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"
 [[ "$fail" == "0" ]] || exit 1
