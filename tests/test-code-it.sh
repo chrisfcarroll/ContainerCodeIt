@@ -2298,6 +2298,24 @@ assert_contains "first-run --dry-run says it would save the runtime" "$out" "wou
 [[ ! -e "$frs/defaults" ]]; assert "first-run --dry-run saves no runtime" "$?"
 
 # ---------------------------------------------------------------------------
+echo "27. Toolchain-free image (code-it-alpine) launches by default"
+stub_plain="$tmp/stub-plain"; mkdir -p "$stub_plain"
+cat > "$stub_plain/docker" <<'EOF'
+#!/bin/sh
+case "$1" in
+    images) echo "code-it-alpine:latest" ;;
+    image)  case "$*" in *code-it.toolchains*) echo "" ;; *) exit 0 ;; esac ;;
+    *)      echo "stub docker: $*" ;;
+esac
+EOF
+chmod +x "$stub_plain/docker"
+plain_save="$tmp/plain-save"; mkdir -p "$plain_save"
+out=$(CODE_IT_FIRST_RUN="$stub_first_run" PATH="$stub_plain:$PATH" "$code_it" --dry-run --work-dir "$script_dir" --save-dir "$plain_save" 2>&1)
+assert "toolchain-free default image exits 0" "$?"
+assert_contains "toolchain-free default image uses code-it-alpine" "$out" "code-it-alpine:latest"
+[[ "$out" != *STUB-FIRST-RUN* && "$out" != *"would run"* ]]; assert "toolchain-free default image does not trigger first-run" "$?"
+
+# ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"
 [[ "$fail" == "0" ]] || exit 1

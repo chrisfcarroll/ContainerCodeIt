@@ -2384,6 +2384,38 @@ try {
 } finally { $env:CODE_IT_PLATFORM = $null }
 
 # ---------------------------------------------------------------------------
+"27. Toolchain-free image (code-it-alpine) launches by default"
+$stubPlain = Join-Path $tmp 'stub-plain'
+$null = New-Item -ItemType Directory -Force -Path $stubPlain
+if ($onWindows) {
+    Set-Content -Path (Join-Path $stubPlain 'docker.cmd') -Value @'
+@echo off
+if "%~1"=="images" echo code-it-alpine:latest& goto :eof
+if "%~1"=="image" goto :eof
+echo stub docker: %*
+'@
+} else {
+    Set-Content -Path (Join-Path $stubPlain 'docker') -Value @'
+#!/bin/sh
+case "$1" in
+    images) echo "code-it-alpine:latest" ;;
+    image)  exit 0 ;;
+    *)      echo "stub docker: $*" ;;
+esac
+'@
+    chmod +x (Join-Path $stubPlain 'docker')
+}
+$plainSave = Join-Path $tmp 'plain-save'
+$null = New-Item -ItemType Directory -Force -Path $plainSave
+$env:CODE_IT_FIRST_RUN = $stubFirstRun
+try {
+    $r = Invoke-Scenario $codeIt @('-dryRun', '-WorkDirToMount', $scriptDir, '-saveDir', $plainSave) "$stubPlain$([IO.Path]::PathSeparator)$origPath"
+} finally { $env:CODE_IT_FIRST_RUN = $null }
+Assert "toolchain-free default image exits 0" ($r.code -eq 0)
+Assert-Contains "toolchain-free default image uses code-it-alpine" $r.out 'code-it-alpine:latest'
+Assert "toolchain-free default image does not trigger first-run" (-not $r.out.Contains('STUB-FIRST-RUN') -and -not $r.out.Contains('would run'))
+
+# ---------------------------------------------------------------------------
 Remove-Item -Recurse -Force $tmp -EA Silent
 ""
 "Results: $script:pass passed, $script:fail failed"

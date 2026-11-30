@@ -623,13 +623,12 @@ if [[ "$toolchain_explicit" == false && "$image_explicit" == false ]]; then
     if [[ -z "$default_image" ]]; then
         default_image=$(ci_choose_default_image "$runtime" "$default_history") || default_image=""
     fi
-    selected_chains=""
-    [[ -n "$default_image" ]] && selected_chains=$(ci_image_toolchain "$runtime" "$default_image")
-    if [[ -z "$selected_chains" ]]; then
+    if [[ -z "$default_image" ]]; then
         run_first_run
     else
+        selected_chains=$(ci_image_toolchain "$runtime" "$default_image")
         enabled_toolchain=$(ci_known_toolchain "$selected_chains" "$toolchains_dir")
-        if [[ "$(ci_join , "$enabled_toolchain")" != "$selected_chains" ]]; then
+        if [[ -n "$selected_chains" && "$(ci_join , "$enabled_toolchain")" != "$selected_chains" ]]; then
             echo "    Note: image '$default_image' has toolchains this code-it does not know ($selected_chains); using $(ci_join , "${enabled_toolchain:-none}")."
         fi
         if [[ "$package_caches_explicit" == false ]]; then

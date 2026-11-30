@@ -512,8 +512,7 @@ if (-not $PSBoundParameters.ContainsKey('toolchain') -and -not $PSBoundParameter
             $defaultImage = Get-CodeItDefaultImage $runtime $defaultHistory
         }
     }
-    $selectedChains = if ($defaultImage) { Get-CodeItImageToolchain $runtime $defaultImage } else { "" }
-    if (-not $selectedChains) {
+    if (-not $defaultImage) {
         "    No code-it image or setup found; running Code-It-FirstRun.ps1."
         if ($dryRun) {
             "    (dry run: would run $firstRun)"
@@ -525,8 +524,9 @@ if (-not $PSBoundParameters.ContainsKey('toolchain') -and -not $PSBoundParameter
         & $firstRun @firstRunArgs
         exit $LASTEXITCODE
     }
+    $selectedChains = Get-CodeItImageToolchain $runtime $defaultImage
     $enabledToolchain = Select-CodeItKnownToolchain $selectedChains $toolchainsDir
-    if (($enabledToolchain -join ',') -ne $selectedChains) {
+    if ($selectedChains -and ($enabledToolchain -join ',') -ne $selectedChains) {
         "    Note: image '$defaultImage' has toolchains this code-it does not know ($selectedChains); using $(if ($enabledToolchain) { $enabledToolchain -join ',' } else { 'none' })."
     }
     if (-not $PSBoundParameters.ContainsKey('packageCaches')) {
