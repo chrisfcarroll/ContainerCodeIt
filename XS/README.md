@@ -6,9 +6,18 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 ## Quick start
 
-```shell
-./code-it.sh # bash
-./Code-It.ps1 # powershell/pwsh
+`code-it` mounts the current directory (`.`) as the agent's workspace, so run it from your project directory (or pass `--work-dir` / `-workDir`):
+
+```bash
+cd ~/my-project
+/path/to/ContainerCodeIt/XS/code-it.sh
+# or: ./code-it.sh --work-dir ~/my-project
+```
+
+```powershell
+Set-Location ~/my-project
+/path/to/ContainerCodeIt/XS/Code-It.ps1
+# or: .\Code-It.ps1 -workDir ~/my-project
 ```
 
 The first run builds the image `code-it-xs` from the Dockerfile. After you edit the
@@ -61,7 +70,7 @@ Each agent sees only its own state.
 | `--locale`, `-l LOCALE` | `-locale`, `-l LOCALE` | the host's | The container's `LANG`, e.g. `en_GB.UTF-8` or `en-GB` |
 | `-D:ARG`, `--D:ARG` (repeatable) | `-D ARG,ARG…`, or `--D:ARG` | none | Pass ARG to `docker run` / `container run`, e.g. `-D:-p -D:8080:3000` |
 | `--no-wait` | `-noWait` | off | If the agent fails, close at once instead of keeping its error on screen until Enter |
-| `--dry-run`, `-d` | `-dryRun` | off | Print the commands without running them |
+| `--dry-run`, `-d` | `-dryRun` (not `-d`, which binds `-D`) | off | Print the commands without running them |
 | `--help`, `-h` | `-help`, `-h` | | Show help |
 | `PROMPT` | `PROMPT` | none | Open the agent with PROMPT as its first prompt. OpenCode gets `--prompt PROMPT`; agy gets `-i PROMPT` |
 | `-- ARGS…` | `ARGS…` or `-- ARGS…` | none | Pass ARGS to the agent |

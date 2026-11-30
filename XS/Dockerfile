@@ -26,7 +26,8 @@ ENV PATH=/home/agent1/.local/bin:/home/agent1/.opencode/bin:$PATH
 
 # Coding agents. Each installer is downloaded before it runs, so a failed download
 # fails the build instead of running an empty script. Change the "last changed"
-# date to make the layer rerun and fetch the latest version.
+# date to make the layer rerun (for unpinned installers like Claude Code this fetches
+# the latest version; for version-pinned ones like OpenCode, bump --version too).
 RUN curl -fsSL https://claude.ai/install.sh -o /tmp/claude-install.sh \
     && bash /tmp/claude-install.sh && rm -f /tmp/claude-install.sh \
     && test -x ~/.local/bin/claude # last changed 2026-10-30
@@ -60,7 +61,7 @@ set -- "${CODE_AGENT:-opencode}" "$@"
 [[ $1 == opencode && ( -z $2 || $2 == -* ) ]] && set -- opencode --auto "${@:2}"
 [[ $1 == opencode && $2 == run ]] && set -- opencode run --auto "${@:3}"
 agent_cmd="${(j: :)${(q)@}}"
-[[ -n $CODE_IT_NO_WAIT || $1 == zsh ]] || agent_cmd+=" || { printf '\n%s exited with status %s. Press Enter to close. ' ${(q)1} \$?; read -r _; }"
+[[ -n $CODE_IT_NO_WAIT || $1 == zsh ]] || agent_cmd+=" || { rc=\$?; printf '\n%s exited with status %s. Press Enter to close. ' ${(q)1} \$rc; read -r _; (exit \$rc); }"
 tmux -u new-session -d
 exec tmux -u new-session "$agent_cmd"
 EOF

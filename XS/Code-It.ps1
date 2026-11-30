@@ -68,11 +68,22 @@ param (
 )
 
 if ($help) { Get-Help $PSCommandPath -Full; exit 0 }
-if ($claude) { $agent = 'claude' }
-if ($opencode) { $agent = 'opencode' }
-if ($zsh) { $agent = 'zsh' }
+if ($zsh) {
+    if ($claude -or $opencode -or $PSBoundParameters.ContainsKey('agent')) {
+        Write-Warning "-zsh runs a plain shell; do not combine it with -o, -c or -a"
+        exit 1
+    }
+    $agent = 'zsh'
+} else {
+    if ($claude) { $agent = 'claude' }
+    if ($opencode) { $agent = 'opencode' }
+}
 $runArgs += @($agentArgs | Where-Object { $_ -like '-D:*' -or $_ -like '--D:*' } | ForEach-Object { $_ -replace '^--?D:', '' })
 $agentArgs = @($agentArgs | Where-Object { $_ -notlike '-D:*' -and $_ -notlike '--D:*' })
+if ($zsh -and $agentArgs.Count -and -not $agentArgs[0].StartsWith('-')) {
+    Write-Warning "-zsh runs a plain shell; there is no agent to give a prompt to"
+    exit 1
+}
 
 # Each agent sees only its own state, kept under the save dir. A new agent needs a line here.
 $state = switch ($agent) {
@@ -91,14 +102,19 @@ if ($agentArgs.Count -and -not $agentArgs[0].StartsWith('-')) {
     elseif ($agent -eq 'agy') { $agentArgs = @($agentArgs | Select-Object -Skip 1) + @('-i', $agentArgs[0]) }
 }
 
+$platform = if ($env:CODE_IT_PLATFORM) { $env:CODE_IT_PLATFORM } elseif ($IsMacOS -eq $true) { 'macos' } elseif ($env:OS -eq 'Windows_NT') { 'windows' } else { 'linux' }
 if (-not $runtime) {
-    $runtime = if ($IsMacOS -and (Get-Command container -EA Ignore)) { 'container' }
+    $runtime = if ($platform -eq 'macos' -and (Get-Command container -EA Ignore)) { 'container' }
                elseif (Get-Command docker -EA Ignore) { 'docker' }
                elseif (Get-Command wslc -EA Ignore) { 'wslc' }
-               elseif (Get-Command container -EA Ignore) { 'container' }
     if (-not $runtime) { Write-Warning "No container runtime found: install Docker, or on macOS Apple's container, or on Windows WSL's wslc"; exit 1 }
 }
 if ($runtime -notin 'docker', 'container', 'wslc') { Write-Warning "Unknown runtime '$runtime': use docker, container or wslc"; exit 1 }
+if ($runtime -eq 'container' -and $platform -ne 'macos') {
+    if ($platform -eq 'windows') { Write-Warning "'container' is Apple's container CLI (macOS only); on Windows use wslc" }
+    else { Write-Warning "'container' is Apple's container CLI (macOS only)" }
+    exit 1
+}
 
 # The container's LANG: -locale, else the host's culture. en-GB, en_GB.UTF-8 and
 # en_GB@rg=gbzzzz all become en_GB.UTF-8.

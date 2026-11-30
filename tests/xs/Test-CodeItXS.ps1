@@ -165,6 +165,10 @@ Assert-Contains "-a antigravity-cli runs agy, its command" $out "[CODE_AGENT=agy
 $out = Run-XS '& $x -zsh'
 Assert-Contains "-zsh runs zsh" $out "[CODE_AGENT=zsh]"
 Assert-NotContains "-zsh mounts no agent state" $out "/home/agent1/"
+$out = Run-XS '& $x -zsh -c; "rc=$LASTEXITCODE"'
+Assert-Contains "-zsh combined with -c fails" $out "rc=1"
+$out = Run-XS '& $x -zsh ''hello''; "rc=$LASTEXITCODE"'
+Assert-Contains "-zsh with a prompt fails" $out "rc=1"
 $out = Run-XS '& $x -a cursor; "rc=$LASTEXITCODE"'
 Assert-Contains "an unknown agent fails" $out "rc=1"
 Assert-Contains "an unknown agent says where to add it" $out "Unknown agent 'cursor'"
@@ -247,16 +251,22 @@ if (-not $onWindows) {
     $out = Run-XS '& $x' 'n' @{ STUB_NO_IMAGE = '1'; TMPDIR = $linkTmp }
     Assert-Contains "the staged XS context is named by its physical path" $out 'STUB_CONTEXT_PHYSICAL'
     Push-Location -LiteralPath $home_; try { $realHome = (& /bin/pwd -P) } finally { Pop-Location }
-    $out = Run-XS '& $x -r container' 'n' @{ STUB_NO_IMAGE = '1'; TMPDIR = $linkTmp; PATH = "$tmp/stub-container$sep$env:PATH" }
+    $out = Run-XS '& $x -r container' 'n' @{ STUB_NO_IMAGE = '1'; TMPDIR = $linkTmp; CODE_IT_PLATFORM = 'macos'; PATH = "$tmp/stub-container$sep$env:PATH" }
     Assert-Contains "XS stages Apple container contexts under ~/Library/Caches/code-it" $out "[$realHome/Library/Caches/code-it/code-it-xs-build-"
     Assert-Contains "the staged XS Apple container context is physical" $out 'STUB_CONTEXT_PHYSICAL'
 }
 $out = Run-XS '& $x -b -i my-image'
 Assert-Contains "-build rebuilds, with -image's name" $out "[build] [-t] [my-image]"
 Assert-Contains "-image is run" $out "[my-image]"
-$out = Run-XS '& $x -r container' 'n' @{ PATH = "$tmp/stub-container$sep$env:PATH" }
+$out = Run-XS '& $x -r container' 'n' @{ CODE_IT_PLATFORM = 'macos'; PATH = "$tmp/stub-container$sep$env:PATH" }
 Assert-Contains "-runtime container uses Apple's container" $out "STUB-container [run]"
 Assert-Contains "Apple's container gets 3g of memory" $out "[--memory] [3g]"
+$out = Run-XS '& $x -r container; "rc=$LASTEXITCODE"' 'n' @{ CODE_IT_PLATFORM = 'linux'; PATH = "$tmp/stub-container$sep$env:PATH" }
+Assert-Contains "on Linux, -r container fails" $out "rc=1"
+Assert-Contains "and says container is macOS only" $out "macOS only"
+$out = Run-XS '& $x -r container; "rc=$LASTEXITCODE"' 'n' @{ CODE_IT_PLATFORM = 'windows'; PATH = "$tmp/stub-container$sep$env:PATH" }
+Assert-Contains "on Windows, -r container fails" $out "rc=1"
+Assert-Contains "and says to use wslc" $out "use wslc"
 $out = Run-XS '& $x -r wslc' 'n' @{ PATH = "$tmp/stub-wslc$sep$env:PATH" }
 Assert-Contains "-runtime wslc uses WSL's container CLI" $out "STUB-wslc [run] [-it] [--rm]"
 Assert-NotContains "wslc gets no --memory" $out "--memory"
@@ -278,7 +288,7 @@ Assert "Claude always skips permissions" $dockerfile.Contains('[[ $1 == claude ]
 Assert "OpenCode's TUI auto-approves permissions" $dockerfile.Contains('[[ $1 == opencode && ( -z $2 || $2 == -* ) ]] && set -- opencode --auto "${@:2}"')
 Assert "opencode run auto-approves permissions" $dockerfile.Contains('[[ $1 == opencode && $2 == run ]] && set -- opencode run --auto "${@:3}"')
 Assert "go.sh quotes the agent command for tmux" $dockerfile.Contains('agent_cmd="${(j: :)${(q)@}}"')
-Assert "a failing agent's error stays on screen until Enter, unless CODE_IT_NO_WAIT or zsh" $dockerfile.Contains('[[ -n $CODE_IT_NO_WAIT || $1 == zsh ]] || agent_cmd+=" || { printf ''\n%s exited with status %s. Press Enter to close. '' ${(q)1} \$?; read -r _; }"')
+Assert "a failing agent's error stays on screen until Enter, unless CODE_IT_NO_WAIT or zsh" $dockerfile.Contains('[[ -n $CODE_IT_NO_WAIT || $1 == zsh ]] || agent_cmd+=" || { rc=\$?; printf ''\n%s exited with status %s. Press Enter to close. '' ${(q)1} \$rc; read -r _; (exit \$rc); }"')
 Assert "tmux runs the agent command" $dockerfile.Contains('exec tmux -u new-session "$agent_cmd"')
 Assert "OpenCode's libstdc++ is installed" ($dockerfile -match 'musl-locales libstdc\+\+\r?\n')
 Assert "libgcc is left to apk" (-not $dockerfile.Contains('libgcc libstdc++'))

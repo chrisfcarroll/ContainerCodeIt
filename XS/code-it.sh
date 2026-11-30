@@ -31,6 +31,8 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(dirname "$script_dir")
 
 agent=opencode
+agent_set=false
+zsh_flag=false
 work_dir=.
 save_dir=$HOME/.config/code-it-xs
 image=code-it-xs
@@ -45,10 +47,10 @@ prompt=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -o|--opencode) agent=opencode ;;
-        -c|--claude)   agent=claude ;;
-        -a|--agent)    agent=${2:?"$1 needs a value"}; shift ;;
-        --zsh)         agent=zsh ;;
+        -o|--opencode) agent=opencode; agent_set=true ;;
+        -c|--claude)   agent=claude; agent_set=true ;;
+        -a|--agent)    agent=${2:?"$1 needs a value"}; agent_set=true; shift ;;
+        --zsh)         zsh_flag=true ;;
         -w|--work-dir) work_dir=${2:?"$1 needs a value"}; shift ;;
         -s|--save-dir) save_dir=${2:?"$1 needs a value"}; shift ;;
         -i|--image)    image=${2:?"$1 needs a value"}; shift ;;
@@ -66,6 +68,16 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+
+if [[ "$zsh_flag" == true ]]; then
+    if [[ "$agent_set" == true ]]; then
+        echo "--zsh runs a plain shell; do not combine it with -o, -c or -a" >&2; exit 1
+    fi
+    if [[ -n "$prompt" ]]; then
+        echo "--zsh runs a plain shell; there is no agent to give a prompt to" >&2; exit 1
+    fi
+    agent=zsh
+fi
 
 # Each agent sees only its own state, kept under the save dir. A new agent needs a line here.
 case "$agent" in
@@ -86,16 +98,23 @@ if [[ -n "$prompt" ]]; then
     fi
 fi
 
+platform=$(uname -s)
 if [[ -z "$runtime" ]]; then
-    if [[ "$(uname -s)" == Darwin ]] && command -v container >/dev/null; then runtime=container
+    if [[ "$platform" == Darwin ]] && command -v container >/dev/null; then runtime=container
     elif command -v docker >/dev/null; then runtime=docker
     elif command -v wslc >/dev/null; then runtime=wslc
-    elif command -v container >/dev/null; then runtime=container
     else echo "No container runtime found: install Docker, or on macOS Apple's container, or on Windows WSL's wslc" >&2; exit 1
     fi
 fi
 if [[ "$runtime" != docker && "$runtime" != container && "$runtime" != wslc ]]; then
     echo "Unknown runtime '$runtime': use docker, container or wslc" >&2; exit 1
+fi
+if [[ "$runtime" == container && "$platform" != Darwin ]]; then
+    case "$platform" in
+        MINGW*|MSYS*|CYGWIN*) echo "'container' is Apple's container CLI (macOS only); on Windows use wslc" >&2 ;;
+        *)                    echo "'container' is Apple's container CLI (macOS only)" >&2 ;;
+    esac
+    exit 1
 fi
 
 # The container's LANG: --locale, else the host's LC_ALL or LANG.

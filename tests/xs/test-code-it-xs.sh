@@ -153,6 +153,10 @@ assert_contains "-a antigravity-cli runs agy, its command" "$out" "[CODE_AGENT=a
 out=$(run_xs --zsh)
 assert_contains "--zsh runs zsh" "$out" "[CODE_AGENT=zsh]"
 assert_not_contains "--zsh mounts no agent state" "$out" "/home/agent1/"
+out=$(run_xs --zsh -c); rc=$?
+assert "--zsh combined with -c fails" "$([[ $rc -ne 0 ]]; echo $?)"
+out=$(run_xs --zsh "hello"); rc=$?
+assert "--zsh with a prompt fails" "$([[ $rc -ne 0 ]]; echo $?)"
 out=$(run_xs -a cursor); rc=$?
 assert "an unknown agent fails" "$([[ $rc -ne 0 ]]; echo $?)"
 assert_contains "an unknown agent says where to add it" "$out" "Unknown agent 'cursor'"
@@ -252,6 +256,15 @@ out=$(cd "$work" && echo n | HOME="$home" PATH="$tmp/stub-wslc:$tmp/stub-docker:
 assert_contains "docker is preferred over wslc" "$out" "STUB-docker [run]"
 out=$(run_xs -r podman); rc=$?
 assert "an unknown runtime fails" "$([[ $rc -ne 0 ]]; echo $?)"
+mkdir -p "$tmp/stub-linux" "$tmp/stub-mingw"
+printf '#!/bin/sh\necho Linux\n' > "$tmp/stub-linux/uname"; chmod +x "$tmp/stub-linux/uname"
+printf '#!/bin/sh\necho MINGW64_NT-10.0\n' > "$tmp/stub-mingw/uname"; chmod +x "$tmp/stub-mingw/uname"
+out=$(cd "$work" && echo n | HOME="$home" PATH="$tmp/stub-linux:$tmp/stub-container:$tmp/stub-docker:$PATH" bash "$code_it" -r container 2>&1); rc=$?
+assert "on Linux, -r container fails" "$([[ $rc -ne 0 ]]; echo $?)"
+assert_contains "and says container is macOS only" "$out" "macOS only"
+out=$(cd "$work" && echo n | HOME="$home" PATH="$tmp/stub-mingw:$tmp/stub-container:$tmp/stub-docker:$PATH" bash "$code_it" -r container 2>&1); rc=$?
+assert "on Windows, -r container fails" "$([[ $rc -ne 0 ]]; echo $?)"
+assert_contains "and says to use wslc" "$out" "use wslc"
 
 # ---------------------------------------------------------------------------
 echo "Git identity"
@@ -279,9 +292,10 @@ if command -v zsh >/dev/null 2>&1; then
     # Run the command go.sh gives tmux, with an agent that fails and one that succeeds
     agent_lines+=$'\n'$(grep -E '^(agent_cmd=|\[\[ -n \$CODE_IT_NO_WAIT)' "$(dirname "$code_it")/Dockerfile")
     tmux_cmd() { CODE_AGENT="$1" zsh -c "$agent_lines"$'\nprint -r -- "$agent_cmd"' go "${@:2}"; }
-    failed=$(sh -c "$(tmux_cmd sh -c 'echo agent error; exit 3')" </dev/null 2>&1)
+    failed=$(sh -c "$(tmux_cmd sh -c 'echo agent error; exit 3')" </dev/null 2>&1); rc=$?
     assert_contains "a failing agent's error stays on screen" "$failed" "agent error"
     assert_contains "a failing agent's exit status is shown, waiting for Enter" "$failed" "sh exited with status 3. Press Enter to close."
+    assert "a failing agent's exit status is preserved after waiting" "$([[ $rc -eq 3 ]]; echo $?)"
     succeeded=$(sh -c "$(tmux_cmd sh -c 'echo agent done')" </dev/null 2>&1)
     assert_contains "a succeeding agent runs" "$succeeded" "agent done"
     assert_not_contains "a succeeding agent closes without waiting" "$succeeded" "Press Enter"
