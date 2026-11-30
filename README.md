@@ -14,7 +14,7 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 - Apple Containers, or Windows WSL containers, or Docker, or compatible.
 - bash, PowerShell, or pwsh
-- Git
+- Git *(optional — used to forward your `user.name`/`user.email` for commits and by the branch-creating helpers)*
 
 **Windows notes:**
 - Permit local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
@@ -31,7 +31,7 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc`, `~/.zshrc`, or PowerShell `$PROFILE`).
 
-**On first run**, `code-it` checks for Git, asks for your preferred container runtime, toolchains, and agents, optionally copies your existing host logins into `~/.config/code-it`, configures each agent to skip permission prompts, and builds the image.
+**On first run**, `code-it` asks for your preferred container runtime, toolchains, and agents, optionally copies your existing host logins into `~/.config/code-it`, configures each agent to skip permission prompts, and builds the image.
 
 **Inside the container:**
 - The container runs your agent inside `tmux` alongside a `zsh` shell (with git aliases like `gs`, `gco`, `glog`). Press `Ctrl-B S` and use the arrow keys to switch between the agent and the shell.
@@ -71,7 +71,8 @@ Only the selected agent's state (under `~/.config/code-it`) and your working dir
 # One-shot headless run (no TTY; output can be piped, exits with the agent's exit code)
 ./code-it.sh -o --headless "summarise the last 10 commits" > summary.txt
 
-# Pass flags through to the agent after -- (in PowerShell, unrecognised args pass through directly)
+# Pass flags through to the agent after -- (works in bash and interactive PowerShell;
+# in PowerShell, unrecognised --flags also pass through directly, or use -agentArgs '-c')
 ./claude-it.sh -- --continue --model opus
 ```
 

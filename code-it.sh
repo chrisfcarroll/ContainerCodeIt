@@ -665,12 +665,6 @@ elif [[ "$toolchain_explicit" == false ]]; then
     fi
 fi
 
-# Ensure required commands
-if ! command -v git &>/dev/null; then
-    echo "Warning: Git command not found. Please install Git and ensure it is in your PATH." >&2
-    exit 1
-fi
-
 # Ensure required paths exist
 if [[ ! -d "$work_dir_to_mount" ]]; then
     echo "Warning: work-dir directory does not exist: $work_dir_to_mount." >&2
@@ -829,14 +823,27 @@ fi
 agent_name_lower=$(echo "$agent_name" | tr '[:upper:]' '[:lower:]')
 # Git takes the committer only from GIT_COMMITTER_* or user.name/user.email, never from
 # GIT_AUTHOR_*, and the container has no user.name/user.email, so the run passes both.
-on_behalf_of="${GIT_AUTHOR_NAME:-${GIT_COMMITTER_NAME:-$(git -C "$work_dir_to_mount" config --get user.name 2>/dev/null || echo "")}}"
+has_git=false
+git_config_name=""
+git_config_email=""
+if command -v git &>/dev/null; then
+    has_git=true
+    git_config_name=$(git -C "$work_dir_to_mount" config --get user.name 2>/dev/null || echo "")
+    git_config_email=$(git -C "$work_dir_to_mount" config --get user.email 2>/dev/null || echo "")
+fi
+on_behalf_of="${GIT_AUTHOR_NAME:-${GIT_COMMITTER_NAME:-$git_config_name}}"
 # Inside an agent container GIT_AUTHOR_NAME is already "<agent> for <you>": keep only <you>
 on_behalf_of=$(printf '%s' "$on_behalf_of" | sed -E 's/^([^[:space:]]+ for )+//')
 git_author_name="$agent_name for $on_behalf_of"
-git_author_email="${GIT_AUTHOR_EMAIL:-$(git -C "$work_dir_to_mount" config --get user.email 2>/dev/null || echo "")}"
+git_author_email="${GIT_AUTHOR_EMAIL:-$git_config_email}"
 if [[ -z "$on_behalf_of" || -z "$git_author_email" ]]; then
-    echo "Warning: No git user.name or user.email found for $work_dir_to_mount. The agent will not be able to commit." >&2
-    echo "    Set them with: git config --global user.name 'Your Name' ; git config --global user.email you@example.com" >&2
+    if [[ "$has_git" == true ]]; then
+        echo "Warning: No git user.name or user.email found for $work_dir_to_mount. The agent will not be able to commit." >&2
+        echo "    Set them with: git config --global user.name 'Your Name' ; git config --global user.email you@example.com" >&2
+    else
+        echo "Warning: Git is not installed on the host and GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL are not set. The agent will not be able to commit." >&2
+        echo "    Install Git (and set user.name/user.email), or set GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL." >&2
+    fi
 fi
 
 # Locate the host package caches and mount the ones for the enabled package repos

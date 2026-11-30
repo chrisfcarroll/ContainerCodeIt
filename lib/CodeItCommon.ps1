@@ -742,6 +742,11 @@ function Invoke-CodeItAdder([string]$name, [string]$branch, [string]$repo, [stri
         return 0
     }
 
+    if (-not (Get-Command git -EA Silent)) {
+        Write-Warning "Git command not found. Creating a branch requires Git on the host."
+        return 1
+    }
+
     # Refuse a dirty tree, so checking out a new branch cannot lose work.
     if ((git -C $repo status --porcelain)) {
         Write-Warning "'$repo' has uncommitted changes. Commit or stash them first."

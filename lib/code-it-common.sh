@@ -777,6 +777,11 @@ ci_add_via_code_it() {
         return 0
     fi
 
+    if ! command -v git &>/dev/null; then
+        echo "Warning: Git command not found. Creating a branch requires Git on the host." >&2
+        return 1
+    fi
+
     # Refuse a dirty tree, so checking out a new branch cannot lose work.
     if [[ -n "$(git -C "$repo" status --porcelain)" ]]; then
         echo "Warning: '$repo' has uncommitted changes. Commit or stash them first." >&2

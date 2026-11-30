@@ -136,13 +136,19 @@ if (Test-Path '/etc/code-it-agents') {
     Warn "this looks like the inside of a code-it container; run code-it-doctor on the host"
 }
 # code-it takes the git identity from GIT_AUTHOR_* if set, else from git config.
-$gitName  = if ($env:GIT_AUTHOR_NAME)  { $env:GIT_AUTHOR_NAME }  else { git config --get user.name 2>$null }
-$gitEmail = if ($env:GIT_AUTHOR_EMAIL) { $env:GIT_AUTHOR_EMAIL } else { git config --get user.email 2>$null }
+$hasGit = [bool](Get-Command git -EA Silent)
+$gitConfigName  = if ($hasGit) { git config --get user.name 2>$null }  else { $null }
+$gitConfigEmail = if ($hasGit) { git config --get user.email 2>$null } else { $null }
+$gitName  = if ($env:GIT_AUTHOR_NAME)  { $env:GIT_AUTHOR_NAME }  else { $gitConfigName }
+$gitEmail = if ($env:GIT_AUTHOR_EMAIL) { $env:GIT_AUTHOR_EMAIL } else { $gitConfigEmail }
 if ($gitName -and $gitEmail) {
     Ok "git user.name and user.email are set, so the agent can commit"
-} else {
+} elseif ($hasGit) {
     Problem "git user.name or user.email is not set, so the agent cannot commit"
     Detail "fix: git config --global user.name 'Your Name' ; git config --global user.email you@example.com"
+} else {
+    Warn "git is not installed on the host and GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL are not set (the agent will not be able to commit)"
+    Detail "fix: install git and set user.name/user.email, or set GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL"
 }
 
 # ---------------------------------------------------------------------------

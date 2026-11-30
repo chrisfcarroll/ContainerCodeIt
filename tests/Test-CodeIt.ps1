@@ -447,6 +447,12 @@ Assert-Contains "the agent list includes a short flag" $r.out '  opencode       
 Assert-Contains "unknown agent explains code-it-add-agent" $r.out 'code-it-add-agent NAME adds a new one, if the agent has a recognised internet presence'
 $r = Invoke-Scenario $codeIt (@('-c','-o') + $commonArgs) $stubPath
 Assert "-c and -o together fails" ($r.code -ne 0)
+$r = Invoke-Scenario $codeIt (@('-agent','agy','-c') + $commonArgs) $stubPath
+Assert "-agent agy with -c fails instead of silently selecting claude" ($r.code -ne 0)
+Assert-Contains "-agent agy with -c suggests -- and -agentArgs" $r.out "-agent agy -- -c"
+Assert-Contains "-agent agy with -c mentions -agentArgs" $r.out "-agentArgs '-c'"
+$r = Invoke-Scenario $codeIt (@('-agent','agy','-o') + $commonArgs) $stubPath
+Assert "-agent agy with -o fails" ($r.code -ne 0)
 
 # ---------------------------------------------------------------------------
 "5. Alias scripts"
@@ -1326,9 +1332,26 @@ $r = Invoke-Scenario $codeIt (@('-o','-headless') + $commonArgs) $stubPath
 Assert-Contains "opencode (v2) headless no-prompt still runs standalone" $r.out 'code-it-alpine-dotnet-node:latest run --standalone'
 Assert-Contains "opencode (v2) headless no-prompt has no TTY" $r.out 'docker run -i --rm'
 
-# Unrecognised arguments go to the agent verbatim: PowerShell has no usable `--`
+# Unrecognised arguments go to the agent verbatim; in interactive PowerShell, `--`
+# stops parameter binding so colliding short flags like `-c` pass through to the agent.
 $r = Invoke-Scenario $codeIt (@('-c') + $commonArgs + @('--continue','--model','opus')) $stubPath
 Assert-Contains "unrecognised flags pass through" $r.out 'code-it-alpine-dotnet-node:latest --continue --model opus'
+$r = Invoke-ScenarioCommand "& '$codeIt' -agent agy -dryRun -WorkDirToMount '$scriptDir' -saveDir '$save' -- -c" $stubPath
+Assert "-agent agy -- -c exits 0 in interactive PowerShell" ($r.code -eq 0)
+Assert-Contains "-agent agy -- -c selects antigravity-cli" $r.out 'CODE_AGENT="antigravity-cli"'
+Assert-Contains "-agent agy -- -c passes -c to the agent" $r.out 'code-it-alpine-dotnet-node:latest -c'
+$r = Invoke-ScenarioCommand "& '$(Join-Path $scriptDir 'OpenCode-It.ps1')' -dryRun -WorkDirToMount '$scriptDir' -saveDir '$save' -- -c" $stubPath
+Assert "OpenCode-It.ps1 -- -c exits 0" ($r.code -eq 0)
+Assert-Contains "OpenCode-It.ps1 -- -c stays on opencode" $r.out 'CODE_AGENT="opencode"'
+Assert-Contains "OpenCode-It.ps1 -- -c passes -c to opencode" $r.out 'code-it-alpine-dotnet-node:latest -c'
+$r = Invoke-ScenarioCommand "& '$codeIt' -agent agy -agentArgs '-c' -dryRun -WorkDirToMount '$scriptDir' -saveDir '$save'" $stubPath
+Assert "-agent agy -agentArgs '-c' exits 0 in interactive PowerShell" ($r.code -eq 0)
+Assert-Contains "-agent agy -agentArgs '-c' selects antigravity-cli" $r.out 'CODE_AGENT="antigravity-cli"'
+Assert-Contains "-agent agy -agentArgs '-c' passes -c to the agent" $r.out 'code-it-alpine-dotnet-node:latest -c'
+$r = Invoke-Scenario $codeIt (@('-agent','agy','-agentArgs:-c') + $commonArgs) $stubPath
+Assert "-agent agy -agentArgs:-c exits 0 under -File" ($r.code -eq 0)
+Assert-Contains "-agent agy -agentArgs:-c selects antigravity-cli" $r.out 'CODE_AGENT="antigravity-cli"'
+Assert-Contains "-agent agy -agentArgs:-c passes -c to the agent" $r.out 'code-it-alpine-dotnet-node:latest -c'
 $r = Invoke-Scenario $codeIt (@('-c','-headless','-prompt','tidy') + $commonArgs + @('--max-turns','5')) $stubPath
 Assert-Contains "agent flags precede the prompt for claude" $r.out 'code-it-alpine-dotnet-node:latest -p --max-turns 5 tidy'
 $r = Invoke-Scenario $codeIt (@('-o','-headless','-prompt','tidy') + $commonArgs + @('--model','example/coder')) $stubPath
@@ -2517,6 +2540,54 @@ $r = Invoke-Scenario $codeItBuild @('-toolchain', 'node', '-dockerfileDir', $scr
 Assert "failed Code-It-Build exits non-zero" ($r.code -ne 0)
 $leakedCtx = (Get-Content $failBuildCtxLog -Raw).Trim()
 Assert "failed Code-It-Build removes its temp build context" ($leakedCtx -and -not (Test-Path -Path $leakedCtx))
+
+# ---------------------------------------------------------------------------
+"30. Optional host git"
+$pathSep30 = [IO.Path]::PathSeparator
+if ($onWindows) {
+    $nogitPath = "$stubDocker$pathSep30$env:SystemRoot\System32"
+} else {
+    $nogitBin = Join-Path $tmp 'nogitbin'
+    $null = New-Item -ItemType Directory -Force -Path $nogitBin
+    foreach ($cmd in @('sh','uname','dotnet','pwsh')) {
+        $src = (Get-Command $cmd -EA Silent).Source
+        if ($src) { $null = New-Item -ItemType SymbolicLink -Path (Join-Path $nogitBin $cmd) -Target $src -EA Silent }
+    }
+    $nogitPath = "$stubDocker$pathSep30$nogitBin"
+}
+$savedGitAuthor = $env:GIT_AUTHOR_NAME
+$savedGitCommitter = $env:GIT_COMMITTER_NAME
+$savedGitEmail = $env:GIT_AUTHOR_EMAIL
+try {
+    $env:GIT_AUTHOR_NAME = $null
+    $env:GIT_COMMITTER_NAME = $null
+    $env:GIT_AUTHOR_EMAIL = $null
+    $r = Invoke-Scenario $codeIt $commonArgs $nogitPath
+    Assert "Code-It succeeds without git on PATH" ($r.code -eq 0)
+    Assert-Contains "Code-It without git warns about missing git identity" $r.out 'Git is not installed on the host'
+    Assert-Contains "Code-It without git still prints docker run" $r.out 'docker run -it --rm'
+
+    $env:GIT_AUTHOR_NAME = 'Jane Doe'
+    $env:GIT_AUTHOR_EMAIL = 'jane@example.com'
+    $r = Invoke-Scenario $codeIt $commonArgs $nogitPath
+    Assert "Code-It succeeds without git when GIT_AUTHOR_* are set" ($r.code -eq 0)
+    Assert-Contains "Code-It without git forwards GIT_AUTHOR_NAME" $r.out 'GIT_AUTHOR_NAME="Agent1 for Jane Doe"'
+    Assert-Contains "Code-It without git forwards GIT_AUTHOR_EMAIL" $r.out 'GIT_AUTHOR_EMAIL="jane@example.com"'
+    Assert "Code-It without git emits no warning when GIT_AUTHOR_* are set" (-not $r.out.Contains('Git is not installed') -and -not $r.out.Contains('will not be able to commit'))
+
+    $r = Invoke-Scenario $firstRun @('-yes', '-dryRun', '-workDir', $scriptDir, '-saveDir', (Join-Path $tmp 'fr-nogit'), '-toolchain', 'node', '-agent', 'opencode', '-runtime', 'docker', '-codeItBuild', $stubFirst) $nogitPath
+    Assert "Code-It-FirstRun succeeds without git on PATH" ($r.code -eq 0)
+
+    $nogitRepo = Join-Path $tmp 'nogit-repo'
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $nogitRepo '.git')
+    $r = Invoke-Scenario (Join-Path $scriptDir 'Code-It-Add-Agent.ps1') @('cursor', '-repo', $nogitRepo, '-codeIt', $codeIt) $nogitPath
+    Assert "Code-It-Add-Agent requires git on host when creating a branch" ($r.code -ne 0)
+    Assert-Contains "Code-It-Add-Agent reports missing git cleanly" $r.out 'Creating a branch requires Git on the host.'
+} finally {
+    $env:GIT_AUTHOR_NAME = $savedGitAuthor
+    $env:GIT_COMMITTER_NAME = $savedGitCommitter
+    $env:GIT_AUTHOR_EMAIL = $savedGitEmail
+}
 
 # ---------------------------------------------------------------------------
 Remove-Item -Recurse -Force $tmp -EA Silent

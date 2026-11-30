@@ -226,6 +226,24 @@ Assert-Contains "the image check is skipped" $r.out 'skipped: no running contain
 $r = Invoke-Doctor @('-noLiveTest') @{ TERM_PROGRAM = 'WezTerm'; STUB_NO_IMAGE = '1' }
 Assert-Contains "no code-it image is a problem" $r.out 'PROBLEM: there is no code-it image'
 
+# Host git absent: warns if GIT_AUTHOR_* are unset, ok if set
+if ($onWindows) {
+    $nogitDocPath = "$bin$sep$env:SystemRoot\System32"
+} else {
+    $nogitDocBin = Join-Path $tmp 'nogit-doc-bin'
+    $null = New-Item -ItemType Directory -Force -Path $nogitDocBin
+    foreach ($cmd in @('sh','uname','dotnet','pwsh')) {
+        $src = (Get-Command $cmd -EA Silent).Source
+        if ($src) { $null = New-Item -ItemType SymbolicLink -Path (Join-Path $nogitDocBin $cmd) -Target $src -EA Silent }
+    }
+    $nogitDocPath = "$bin$sep$nogitDocBin"
+}
+$r = Invoke-Doctor @('-noLiveTest') @{ TERM_PROGRAM = 'WezTerm'; PATH = $nogitDocPath; GIT_AUTHOR_NAME = $null; GIT_AUTHOR_EMAIL = $null }
+Assert-Contains "missing host git warns instead of crashing" $r.out 'warning: git is not installed on the host'
+Assert "missing host git is not a hard PROBLEM" (-not $r.out.Contains('PROBLEM: git user.name'))
+$r = Invoke-Doctor @('-noLiveTest') @{ TERM_PROGRAM = 'WezTerm'; PATH = $nogitDocPath; GIT_AUTHOR_NAME = 'Jane Doe'; GIT_AUTHOR_EMAIL = 'jane@example.com' }
+Assert-Contains "missing host git with GIT_AUTHOR_* set is ok" $r.out 'ok:      git user.name and user.email are set'
+
 # ---------------------------------------------------------------------------
 "6. The clipboard round trip"
 if ($onWindows) {

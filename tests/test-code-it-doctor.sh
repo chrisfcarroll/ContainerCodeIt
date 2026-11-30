@@ -233,6 +233,15 @@ out=$(run_doctor TERM_PROGRAM=WezTerm -- --no-live-test --save-dir "$tmp/nosave"
 assert_contains "a missing save dir is warned about" "$out" "does not exist yet"
 out=$(run_doctor TERM_PROGRAM=WezTerm GIT_AUTHOR_NAME= HOME="$tmp/nohome" -- --no-live-test --save-dir "$home/.config/code-it")
 assert_contains "a missing git identity is a problem" "$out" "PROBLEM: git user.name or user.email is not set"
+nogit_doc="$tmp/nogit-doc"; mkdir -p "$nogit_doc"
+for cmd in bash sh sed grep tr uname head tail cat awk cut printf wc rm mktemp env dirname basename mkdir; do
+    src=$(command -v "$cmd" 2>/dev/null) && ln -s "$src" "$nogit_doc/$cmd"
+done
+out=$(run_doctor TERM_PROGRAM=WezTerm PATH="$bin:$nogit_doc" HOME="$tmp/nohome" -- --no-live-test --save-dir "$home/.config/code-it")
+assert_contains "missing host git warns instead of failing" "$out" "warning: git is not installed on the host"
+assert_not_contains "missing host git is not a hard PROBLEM" "$out" "PROBLEM: git user.name"
+out=$(run_doctor TERM_PROGRAM=WezTerm PATH="$bin:$nogit_doc" GIT_AUTHOR_NAME="Jane Doe" GIT_AUTHOR_EMAIL="jane@example.com" -- --no-live-test --save-dir "$home/.config/code-it")
+assert_contains "missing host git with GIT_AUTHOR_* set is ok" "$out" "ok:      git user.name and user.email are set"
 
 # ---------------------------------------------------------------------------
 echo "7. The clipboard round trip"
