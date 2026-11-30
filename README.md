@@ -12,26 +12,21 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 ## Prerequisites
 
-- Docker, Apple Containers (macOS), or Windows WSL containers (`wslc`)
-- bash, PowerShell, or `pwsh`
+- Apple Containers, or Windows WSL containers, or Docker, or compatible.
+- bash, PowerShell, or pwsh
 - Git
 
 **Windows notes:**
-- Allow local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-- For `wslc`, install WSL 2.9.3+ (`wsl --update`, verify with `wslc version`).
+- Permit local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+- WSL containers requires WSL 2.9.3+ (`wsl --update` and verify with `wslc version`).
 
 ## Quick start
 
 `code-it` mounts the current directory (`.`) as the agent's workspace, so run it from your project directory (or pass `--work-dir` / `-workDir`):
 
 ```bash
-cd ~/my-project
-/path/to/ContainerCodeIt/code-it.sh
-```
-
-```powershell
-Set-Location ~/my-project
-/path/to/ContainerCodeIt/Code-It.ps1
+/path/to/ContainerCodeIt/code-it.sh # bash
+/path/to/ContainerCodeIt/code-it.ps1  # Powershell/pwsh
 ```
 
 For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc`, `~/.zshrc`, or PowerShell `$PROFILE`).
@@ -40,9 +35,9 @@ For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc
 
 **Inside the container:**
 - The container runs your agent inside `tmux` alongside a `zsh` shell (with git aliases like `gs`, `gco`, `glog`). Press `Ctrl-B S` and use the arrow keys to switch between the agent and the shell.
-- Exit most agents with `Ctrl-C` or `Ctrl-D` twice (or `Ctrl-D` in the shell). If an interactive agent fails, its error stays on screen until you press Enter unless you pass `--no-wait` (`-noWait`).
+- Exit most agents with `Ctrl-C` or `Ctrl-D` twice. If an interactive agent fails, its error stays on screen until you press Enter unless you pass `--no-wait` (`-noWait`).
 
-> **Want something minimal?** If you are comfortable maintaining your own Dockerfile, see [the XS version](XS/README.md) — a much smaller, human-verifiable codebase.
+> Are you both appropriately paranoid and also comfortable maintaining your own Dockerfile? You may prefer [the XS version](XS/README.md) — a much smaller, human-verifiable codebase.
 
 ## Commands at a glance
 
