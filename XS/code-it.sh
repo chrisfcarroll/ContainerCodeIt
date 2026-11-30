@@ -77,10 +77,11 @@ case "$agent" in
     *)        echo "Unknown agent '$agent': add its state paths to $0" >&2; exit 1 ;;
 esac
 
-# The prompt goes first to the agent. OpenCode reads a bare argument as a project
-# directory, so it needs --prompt.
+# The prompt goes to the agent. OpenCode reads a bare argument as a project
+# directory, so it needs --prompt; agy takes -i after any agent flags.
 if [[ -n "$prompt" ]]; then
     if [[ "$agent" == opencode ]]; then agent_args=(--prompt "$prompt" "${agent_args[@]}")
+    elif [[ "$agent" == agy ]]; then agent_args=("${agent_args[@]}" -i "$prompt")
     else agent_args=("$prompt" "${agent_args[@]}")
     fi
 fi

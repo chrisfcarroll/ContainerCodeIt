@@ -85,9 +85,10 @@ $state = switch ($agent) {
 }
 
 # A leading bare argument is the opening prompt. OpenCode reads a bare argument as a
-# project directory, so it needs --prompt.
-if ($agent -eq 'opencode' -and $agentArgs.Count -and -not $agentArgs[0].StartsWith('-')) {
-    $agentArgs = @('--prompt') + $agentArgs
+# project directory, so it needs --prompt; agy takes -i after any agent flags.
+if ($agentArgs.Count -and -not $agentArgs[0].StartsWith('-')) {
+    if ($agent -eq 'opencode') { $agentArgs = @('--prompt') + $agentArgs }
+    elseif ($agent -eq 'agy') { $agentArgs = @($agentArgs | Select-Object -Skip 1) + @('-i', $agentArgs[0]) }
 }
 
 if (-not $runtime) {

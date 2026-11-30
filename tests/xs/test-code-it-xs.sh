@@ -172,6 +172,8 @@ out=$(run_xs "fix the tests" -- --continue)
 assert_contains "a prompt opens opencode with --prompt" "$out" "[code-it-xs] [--prompt] [fix the tests] [--continue]"
 out=$(run_xs -c "fix the tests" -- --model m)
 assert_contains "a prompt goes first to claude as is" "$out" "[code-it-xs] [fix the tests] [--model] [m]"
+out=$(run_xs -a agy "fix the tests" -- --mode auto)
+assert_contains "a prompt opens agy with -i after agent flags" "$out" "[code-it-xs] [--mode] [auto] [-i] [fix the tests]"
 out=$(run_xs "fix the tests" -c)
 assert_contains "options may follow the prompt" "$out" "[CODE_AGENT=claude]"
 out=$(run_xs fix the tests); rc=$?

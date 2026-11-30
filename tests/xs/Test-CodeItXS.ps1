@@ -186,6 +186,8 @@ $out = Run-XS '& $x ''fix the tests'' --continue'
 Assert-Contains "a prompt opens opencode with --prompt" $out "[code-it-xs] [--prompt] [fix the tests] [--continue]"
 $out = Run-XS '& $x -c ''fix the tests'' --model m'
 Assert-Contains "a prompt goes first to claude as is" $out "[code-it-xs] [fix the tests] [--model] [m]"
+$out = Run-XS '& $x -a agy ''fix the tests'' --mode auto'
+Assert-Contains "a prompt opens agy with -i after agent flags" $out "[code-it-xs] [--mode] [auto] [-i] [fix the tests]"
 $out = Run-XS '& $x --model m'
 Assert-NotContains "a leading option is not a prompt" $out "--prompt"
 
