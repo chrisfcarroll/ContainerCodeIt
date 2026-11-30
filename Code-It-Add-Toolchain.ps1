@@ -44,6 +44,7 @@ param (
     [string]$repo         = "",
     [string]$codeIt       = "",
     [string]$branch       = "",
+    [Alias('d')]
     [switch]$dryRun       = $false,
     [Alias('h')]
     [switch]$help         = $false

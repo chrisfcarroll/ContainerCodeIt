@@ -26,7 +26,7 @@
 #                            parent's and its own names, for agents' per-directory
 #                            memory). Default: .
 #   --toolchain, -t LIST     Select toolchains (skips that question).
-#   --agents, -a LIST        Select agents (skips that question).
+#   --agent, --agents, -a LIST  Select agents (skips that question).
 #   --image, -i NAME         Image name to build.
 #   --dockerfile-dir DIR     Directory containing the Dockerfile.
 #   --runtime, -r NAME       docker, container or wslc (skips that question, and is
@@ -60,7 +60,7 @@ while [[ $# -gt 0 ]]; do
         --save-dir|-s)      ci_need_arg "$1" $#; save_dir="$2"; shift 2 ;;
         --work-dir|-w)      ci_need_arg "$1" $#; work_dir="$2"; shift 2 ;;
         --toolchain|-t)     ci_need_arg "$1" $#; toolchain_arg="$2"; shift 2 ;;
-        --agents|-a)        ci_need_arg "$1" $#; agents_arg="$2"; shift 2 ;;
+        --agent|--agents|-a) ci_need_arg "$1" $#; agents_arg="$2"; shift 2 ;;
         --image|-i)         ci_need_arg "$1" $#; image="$2"; shift 2 ;;
         --dockerfile-dir)   ci_need_arg "$1" $#; dockerfile_dir="$2"; shift 2 ;;
         --runtime|-r)       ci_need_arg "$1" $#; runtime="$2"; shift 2 ;;

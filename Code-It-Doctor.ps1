@@ -66,9 +66,12 @@
 param (
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
     [string[]]$Problem    = @(),
+    [Alias('r')]
     [ArgumentCompleter({ param($c, $p, $wordToComplete) @('docker', 'container', 'wslc') | Where-Object { $_ -like "$wordToComplete*" } })]
     [string]$runtime      = "",
+    [Alias('i')]
     [string]$image        = "",
+    [Alias('s')]
     [string]$saveDir      = "$HOME/.config/code-it",
     [switch]$noLiveTest   = $false,
     [Alias('y')]
@@ -77,6 +80,7 @@ param (
     [string]$repo         = "",
     [string]$codeIt       = "",
     [string]$branch       = "",
+    [Alias('d')]
     [switch]$dryRun       = $false,
     [Alias('h')]
     [switch]$help         = $false

@@ -91,22 +91,28 @@
 
 [CmdletBinding(PositionalBinding = $false)]
 param (
-    [Alias('tech', 'stack')]
+    [Alias('tech', 'stack', 't')]
     [string]$toolchain    = "",
     [string]$packageCaches = "",
-    [Alias('agents')]
+    [Alias('agents', 'a')]
     [string]$agent         = "",
     [switch]$listAgents    = $false,
     [switch]$listToolchains = $false,
     [switch]$listPackageCaches = $false,
     [switch]$rebuild       = $false,
+    [Alias('l')]
     [ArgumentCompleter({ param($c, $p, $wordToComplete) @('like-host', 'C.UTF-8') | Where-Object { $_ -like "$wordToComplete*" } })]
     [string]$locale        = 'like-host',
+    [Alias('i')]
     [string]$image         = "",
     [string]$dockerfileDir = "",
+    [Alias('r')]
     [string]$runtime       = "",
+    [Alias('s')]
     [string]$saveDir       = "$HOME/.config/code-it",
+    [Alias('d')]
     [switch]$dryRun        = $false,
+    [Alias('y')]
     [switch]$yes           = $false,
     [switch]$interactive   = $false,
     [string]$selectionFile = "",

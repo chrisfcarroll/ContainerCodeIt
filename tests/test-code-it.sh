@@ -2349,6 +2349,11 @@ for pair in "code-it.sh:--agent" "code-it-build.sh:--toolchain" "code-it-first-r
     assert "$s $opt without a value fails cleanly" "$?"
 done
 
+out=$(HOME="$tmp/fr-singular-home" STUB_FIRST_BUILD_MARKER="$tmp/fr-singular-built" PATH="$stub_docker:$PATH" \
+      bash "$first_run" --yes --dry-run --toolchain node --agent opencode --save-dir "$tmp/fr-singular-save" --code-it-build "$stub_first_build" 2>&1)
+assert "code-it-first-run accepts singular --agent" "$?"
+assert_contains "code-it-first-run --agent forwards to code-it-build" "$out" "--agent opencode"
+
 # ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"

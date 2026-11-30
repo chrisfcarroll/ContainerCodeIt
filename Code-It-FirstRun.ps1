@@ -53,15 +53,23 @@
 
 [CmdletBinding(PositionalBinding = $false)]
 param (
+    [Alias('s')]
     [string]$saveDir       = "$HOME/.config/code-it",
+    [Alias('w')]
     [string]$workDir       = ".",
+    [Alias('t')]
     [string]$toolchain    = "",
+    [Alias('agent', 'a')]
     [string]$agents        = "",
+    [Alias('i')]
     [string]$image         = "",
     [string]$dockerfileDir = "",
+    [Alias('r')]
     [string]$runtime       = "",
     [string]$codeItBuild   = "",
+    [Alias('y')]
     [switch]$yes           = $false,
+    [Alias('d')]
     [switch]$dryRun        = $false,
     [Alias('h')]
     [switch]$help          = $false

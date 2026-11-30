@@ -105,9 +105,11 @@ param (
     [string]$runtime        = "",
     [switch]$show           = $false,
     [switch]$refreshModels  = $false,
+    [Alias('s')]
     [string]$saveDir        = "$HOME/.config/code-it",
     [Alias('h')]
     [switch]$help           = $false,
+    [Alias('d')]
     [switch]$dryRun         = $false
 )
 

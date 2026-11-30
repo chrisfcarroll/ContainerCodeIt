@@ -45,7 +45,7 @@
     Host directory to mount in the container, at /work/<parent>/<name> (the names of
     DIR's parent directory and of DIR itself, so directories keep their names for
     agents' per-directory memory). DIR whose parent is / is mounted at /work/<name>;
-    /, at /work. Defaults to the current directory.
+    /, at /work. Defaults to the current directory. Aliases: -workDir, -w
 
 .PARAMETER agent
     Run the agent defined in agents/<name>, or one of its aliases: agy for
@@ -248,6 +248,7 @@
 # positionally. -WorkDirToMount therefore has to be named.
 [CmdletBinding(PositionalBinding = $false)]
 param (
+    [Alias('workDir', 'w')]
     [string]$WorkDirToMount = (Resolve-Path '.').Path,
     [Alias('c')]
     [switch]$claude         = $false,
@@ -259,15 +260,19 @@ param (
     [string]$agent          = "",
     [switch]$listAgents     = $false,
     [switch]$listToolchains = $false,
+    [Alias('s')]
     [string]$saveDir        = "$HOME/.config/code-it",
+    [Alias('i')]
     [string]$image          = "",
+    [Alias('r')]
     [ArgumentCompleter({ param($c, $p, $wordToComplete) @('docker', 'container', 'wslc') | Where-Object { $_ -like "$wordToComplete*" } })]
     [string]$runtime        = "",
+    [Alias('l')]
     [ArgumentCompleter({ param($c, $p, $wordToComplete) @('like-host', 'C.UTF-8') | Where-Object { $_ -like "$wordToComplete*" } })]
     [string]$locale         = 'like-host',
     [string]$agentName      = "Agent1",
     [switch]$trustWorkDir   = $false,
-    [Alias('tech', 'stack')]
+    [Alias('tech', 'stack', 't')]
     [string]$toolchain     = "",
     [string]$packageCaches  = "",
     [string]$prompt         = "",
@@ -281,6 +286,7 @@ param (
     [string[]]$runArgs      = @(),
     [Alias('h')]
     [switch]$help           = $false,
+    [Alias('d')]
     [switch]$dryRun         = $false,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$agentArgs    = @()

@@ -2433,6 +2433,19 @@ Assert-Contains "Code-It runs explicit tag" $r.out 'my-img:v2'
 Assert "Code-It does not append :latest to tagged image" (-not $r.out.Contains('my-img:v2:latest'))
 
 # ---------------------------------------------------------------------------
+"29. Consistent PowerShell parameter aliases (-workDir, -w, -s, -i, -r, -l, -t, -d, -a, -y)"
+$r = Invoke-Scenario $codeIt @('-d', '-w', $scriptDir, '-s', $save, '-r', 'docker', '-l', 'en-GB', '-t', 'dotnet,node') $stubPath
+Assert "Code-It short aliases exit 0" ($r.code -eq 0)
+Assert-Contains "Code-It -l sets locale" $r.out '-e LANG="en_GB.UTF-8"'
+$r = Invoke-Scenario $codeIt @('-d', '-workDir', $scriptDir, '-s', $save) $stubPath
+Assert "Code-It -workDir alias exits 0" ($r.code -eq 0)
+$r = Invoke-Scenario $codeItBuild @('-d', '-t', 'node', '-a', 'claude', '-l', 'en-GB', '-i', 'my-img', '-r', 'docker', '-s', $save, '-y', '-dockerfileDir', $scriptDir) $stubPath
+Assert "Code-It-Build short aliases exit 0" ($r.code -eq 0)
+Assert-Contains "Code-It-Build -a selects claude" $r.out 'agents claude;'
+$r = Invoke-Scenario $firstRun @('-y', '-d', '-w', $scriptDir, '-s', (Join-Path $tmp 'fr-alias'), '-t', 'node', '-agent', 'opencode', '-r', 'docker', '-codeItBuild', $stubFirst) $stubPath
+Assert "Code-It-FirstRun short aliases and singular -agent exit 0" ($r.code -eq 0)
+
+# ---------------------------------------------------------------------------
 Remove-Item -Recurse -Force $tmp -EA Silent
 ""
 "Results: $script:pass passed, $script:fail failed"

@@ -132,16 +132,16 @@ docker run -it --rm \
 | `--env`, `-e NAME[=VALUE]` (repeatable) | `-environment`, `-env`, `-e` *array* | none | Environment variable for the container; a bare `NAME` passes the host's value. See [Passing arguments to the container runtime](#passing-arguments-to-the-container-runtime) |
 | `--env-file FILE` (repeatable) | `-envFile` *array* | none | File of `KEY=VALUE` environment variables for the container |
 | `--run-arg ARG`, `--docker-arg ARG` (repeatable) | `-runArgs`, `-dockerArgs` *array* | none, plus `<save dir>/run-args` | One argument passed verbatim to `docker run` / `container run`; ports can be mapped this way (`--run-arg -p --run-arg 8000:3000`)  |
-| `--work-dir`, `-w` | `-WorkDirToMount` | `.` | Host path mounted in the container at `/work/<parent>/<name>` (the parent's and its own names, so directories keep their names for agents' per-directory memory). A DIR whose parent is `/` mounts at `/work/<name>`; `/`, at `/work` |
-| `--save-dir`, `-s` | `-saveDir` | `~/.config/code-it` | Host path for agent state persistence |
-| `--image`, `-i` | `-image` | `code-it-alpine-<toolchains>` | Image name; derived from `--toolchain` (e.g. `code-it-alpine-node-bun`). If the derived image is missing, the most-recently built existing image whose label *contains* the requested chains is used instead; an explicit `--image` is used as-is |
-| `--runtime`, `-r` | `-runtime` | the saved default (`code-it-defaults`), else auto-detect | `docker`, `container` or `wslc`. See [Runtime detection](#runtime-detection) |
-| `--locale`, `-l` | `-locale` | `like-host` | The container's locale (`LANG`), e.g. `en_GB.UTF-8` or `en-GB`. See [Locale](#locale) |
+| `--work-dir`, `-w` | `-WorkDirToMount`, `-workDir`, `-w` | `.` | Host path mounted in the container at `/work/<parent>/<name>` (the parent's and its own names, so directories keep their names for agents' per-directory memory). A DIR whose parent is `/` mounts at `/work/<name>`; `/`, at `/work` |
+| `--save-dir`, `-s` | `-saveDir`, `-s` | `~/.config/code-it` | Host path for agent state persistence |
+| `--image`, `-i` | `-image`, `-i` | `code-it-alpine-<toolchains>` | Image name; derived from `--toolchain` (e.g. `code-it-alpine-node-bun`). If the derived image is missing, the most-recently built existing image whose label *contains* the requested chains is used instead; an explicit `--image` is used as-is |
+| `--runtime`, `-r` | `-runtime`, `-r` | the saved default (`code-it-defaults`), else auto-detect | `docker`, `container` or `wslc`. See [Runtime detection](#runtime-detection) |
+| `--locale`, `-l` | `-locale`, `-l` | `like-host` | The container's locale (`LANG`), e.g. `en_GB.UTF-8` or `en-GB`. See [Locale](#locale) |
 | `--trust-work-dir`, `--no-trust-work-dir` | `-trustWorkDir`, `-trustWorkDir:$false` | off, or the saved default (`code-it-defaults`) | Tell the agent to trust the work dir, so it does not ask "do you trust this folder?". For Claude Code this sets `CLAUDE_CODE_SANDBOXED=1` (the agent's `AGENT_TRUST_ENV`). Only for code you trust: the folder's own hooks and settings then run unasked |
 | `--agent-name` | `-agentName` | `Agent1` | Agent name, used for git attribution; must match the Dockerfile USER |
-| `--toolchain LIST`, `-t`, `--stack` | `-toolchain LIST`, `-stack` | none: those of `--image`, else of the saved default toolchain (`code-it-defaults`), else of the remembered/existing code-it image, else first-run | Comma-separated toolchains: `dotnet`, `node`, `bun`, `python`, `powershell`, `rust`, `go`, `clang` (aliases `js-node`/`ts-node` for `node`, `js-bun`/`ts-bun` for `bun`, `uv` for `python`, `pwsh` for `powershell`, `llvm` for `clang`; see `code-it-build --list-toolchains`) |
+| `--toolchain LIST`, `-t`, `--stack` | `-toolchain LIST`, `-t`, `-stack` | none: those of `--image`, else of the saved default toolchain (`code-it-defaults`), else of the remembered/existing code-it image, else first-run | Comma-separated toolchains: `dotnet`, `node`, `bun`, `python`, `powershell`, `rust`, `go`, `clang` (aliases `js-node`/`ts-node` for `node`, `js-bun`/`ts-bun` for `bun`, `uv` for `python`, `pwsh` for `powershell`, `llvm` for `clang`; see `code-it-build --list-toolchains`) |
 | `--package-caches LIST` | `-packageCaches LIST` | implied by `toolchain` | Comma-separated package repos to mount read-only: `nuget`, `npm`, `bun` |
-| `--dry-run`, `-d` | `-dryRun` | off | Print the run command without executing |
+| `--dry-run`, `-d` | `-dryRun`, `-d` | off | Print the run command without executing |
 
 When the image derived from `--toolchain` (e.g. `code-it-alpine-dotnet`) does not
 exist, `code-it` uses the most-recently built existing image whose
@@ -173,20 +173,20 @@ toolchains and package caches). They accept the same logical parameters:
 
 | bash | PowerShell | Default | Description |
 |---|---|---|---|
-| `--toolchain LIST`, `-t`, `--stack` | `-toolchain LIST`, `-stack` | none | Toolchains to build (aliases as above). With none, the container has no toolchain; `--interactive` detects host toolchains and asks which to include |
+| `--toolchain LIST`, `-t`, `--stack` | `-toolchain LIST`, `-t`, `-stack` | none | Toolchains to build (aliases as above). With none, the container has no toolchain; `--interactive` detects host toolchains and asks which to include |
 | `--package-caches LIST` | `-packageCaches LIST` | implied by `toolchain` | Package repos to support; an explicit empty list means none |
-| `--agent`, `--agents`, `-a LIST` | `-agent`, `-agents LIST` | `opencode,claude` for parameterized builds | Agents to install, by name or alias (`agy`, `oc`); interactive setup preselects detected agents |
+| `--agent`, `--agents`, `-a LIST` | `-agent`, `-agents`, `-a LIST` | `opencode,claude` for parameterized builds | Agents to install, by name or alias (`agy`, `oc`); interactive setup preselects detected agents |
 | `--list-agents` | `-listAgents` | - | List the agents in the default image (the one `code-it` runs without `--toolchain` or `--image`) and in each other code-it image, then those available for a new build, and exit |
 | `--list-toolchains` | `-listToolchains` | - | The same for toolchains and their aliases |
 | `--list-package-caches` | `-listPackageCaches` | - | List the available package caches and exit |
 | `--rebuild` | `-rebuild` | off | Bump the Dockerfile's `# last changed` dates to today, to force the agent and toolchain install layers to refresh. |
-| `--locale`, `-l` | `-locale` | `like-host` | The image's locale (`LANG`). See [Locale](#locale) |
-| `--image`, `-i` | `-image` | `code-it-alpine-<chains>` | Image name to build |
+| `--locale`, `-l` | `-locale`, `-l` | `like-host` | The image's locale (`LANG`). See [Locale](#locale) |
+| `--image`, `-i` | `-image`, `-i` | `code-it-alpine-<chains>` | Image name to build |
 | `--dockerfile-dir` | `-dockerfileDir` | script's directory | Directory containing the Dockerfile |
-| `--runtime`, `-r` | `-runtime` | the saved default (`code-it-defaults`), else auto-detect | `docker`, `container` or `wslc`. See [Runtime detection](#runtime-detection) |
-| `--save-dir`, `-s` | `-saveDir` | `~/.config/code-it` | Where the saved default runtime is read from |
-| `--dry-run`, `-d` | `-dryRun` | off | Print the build command without executing it |
-| `--yes`, `-y` | `-yes` | off | Accept detected/default interactive selections and build without asking |
+| `--runtime`, `-r` | `-runtime`, `-r` | the saved default (`code-it-defaults`), else auto-detect | `docker`, `container` or `wslc`. See [Runtime detection](#runtime-detection) |
+| `--save-dir`, `-s` | `-saveDir`, `-s` | `~/.config/code-it` | Where the saved default runtime is read from |
+| `--dry-run`, `-d` | `-dryRun`, `-d` | off | Print the build command without executing it |
+| `--yes`, `-y` | `-yes`, `-y` | off | Accept detected/default interactive selections and build without asking |
 | `--interactive` | `-interactive` | off | Prompt for any omitted selections; used by first-run |
 
 With no parameters, `code-it-build` builds the plain base image (`code-it-alpine`) with
@@ -796,16 +796,16 @@ dirty repository, never commits to your current branch and never pushes.
 | bash | PowerShell | Default | Description |
 |---|---|---|---|
 | *PROBLEM* | *Problem* | none | The problem, in words; implies `--fix` |
-| `--runtime`, `-r` | `-runtime` | the saved default (`code-it-defaults`), else auto-detect | `docker`, `container` or `wslc`. See [Runtime detection](#runtime-detection) |
-| `--image`, `-i` | `-image` | the most recently used code-it image | Image to check |
-| `--save-dir`, `-s` | `-saveDir` | `~/.config/code-it` | code-it's save dir |
+| `--runtime`, `-r` | `-runtime`, `-r` | the saved default (`code-it-defaults`), else auto-detect | `docker`, `container` or `wslc`. See [Runtime detection](#runtime-detection) |
+| `--image`, `-i` | `-image`, `-i` | the most recently used code-it image | Image to check |
+| `--save-dir`, `-s` | `-saveDir`, `-s` | `~/.config/code-it` | code-it's save dir |
 | `--no-live-test` | `-noLiveTest` | off | Skip the clipboard round trip |
-| `--yes`, `-y` | `-yes` | off | Run the clipboard round trip without asking |
+| `--yes`, `-y` | `-yes`, `-y` | off | Run the clipboard round trip without asking |
 | `--fix` | `-fix` | off | Have code-it investigate and fix what was found |
 | `--repo` | `-repo` | script's directory | Repository for `--fix` |
 | `--code-it` | `-codeIt` | `code-it.sh` / `Code-It.ps1` | Launcher for `--fix` |
 | `--branch` | `-branch` | `doctor/<yyyymmdd-HHMMSS>` | Branch for `--fix` |
-| `--dry-run`, `-d` | `-dryRun` | off | With `--fix`, print the prompt and command only |
+| `--dry-run`, `-d` | `-dryRun`, `-d` | off | With `--fix`, print the prompt and command only |
 
 ## Tests
 
