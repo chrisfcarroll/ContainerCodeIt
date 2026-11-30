@@ -4,6 +4,14 @@ Sandbox your agentic AI properly: in a container, with access to a single workin
 
 Your agents get work done by having only a mounted directory, typically one containing a git repo or repos, where they can work and commit. Agents are configured to skip permissions. That's the point of having them inside a container.
 
+## Contents
+
+- [Quick start](#quick-start) &middot; [Commands at a glance](#commands-at-a-glance) &middot; [First run](#first-run)
+- [Add new agents](#add-new-agents) &middot; [Add new toolchains and languages](#add-new-toolchains-and-languages)
+- CLI reference: [code-it](#code-it-options) &middot; [code-it-build](#code-it-build-options) &middot; [code-it-defaults](#code-it-defaults-options) &middot; [code-it-doctor](#code-it-doctor)
+- Deep dives: [Toolchains](#toolchains) &middot; [Agents](#agents) &middot; [Locale](#locale) &middot; [Runtime detection](#runtime-detection) &middot; [Volume mounts](#volume-mounts) &middot; [Package caches](#package-caches) &middot; [Copying to the clipboard](#copying-to-the-clipboard)
+- [Tab completion](#tab-completion-in-bash-zsh-powershell) &middot; [Isolating from upstream repos](#isolating-your-agent-from-upstream-origin-repos) &middot; [Rough edges](#rough-edges) &middot; [Tests](#tests)
+
 ## Prerequisites
 
 - Docker, Apple Containers, or Windows WSL containers
@@ -14,10 +22,42 @@ See also [Prerequisites for Windows](#prerequisites-for-windows).
 
 ## Quick start
 
-```shell
-./code-it.sh # bash
-./Code-It.ps1 # powershell/pwsh
+`code-it` mounts the current directory (`.`) as the agent's workspace, so run it from your project directory (or pass `--work-dir` / `-workDir`):
+
+```bash
+# Run from your project directory (bash/zsh)
+cd ~/my-project
+/path/to/ContainerCodeIt/code-it.sh
+
+# Or point at a project from anywhere
+./code-it.sh --work-dir ~/my-project
 ```
+
+```powershell
+# Run from your project directory (PowerShell / pwsh)
+Set-Location ~/my-project
+/path/to/ContainerCodeIt/Code-It.ps1
+
+# Or point at a project from anywhere
+.\Code-It.ps1 -workDir ~/my-project
+```
+
+For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc`, `~/.zshrc`, or PowerShell `$PROFILE`), then run `code-it.sh` / `Code-It.ps1` directly from any repo.
+
+### Commands at a glance
+
+| bash | PowerShell | Purpose |
+|---|---|---|
+| `code-it.sh` | `Code-It.ps1` | Launch a coding agent (or `--no-agent` zsh shell) in a container |
+| `claude-it.sh` / `opencode-it.sh` | `Claude-It.ps1` / `OpenCode-It.ps1` | Shortcuts for `code-it --claude` and `code-it --opencode` |
+| `code-it-first-run.sh` | `Code-It-FirstRun.ps1` | Interactive first-time setup (runtime, toolchains, agents, login copy) |
+| `code-it-build.sh` | `Code-It-Build.ps1` | Build or rebuild an image with chosen toolchains, caches, and agents |
+| `code-it-defaults.sh` | `Code-It-Defaults.ps1` | Save default agent, per-agent models, toolchain, trust, and runtime |
+| `code-it-doctor.sh` | `Code-It-Doctor.ps1` | Diagnose setup and clipboard (OSC 52) issues, or fix them with `--fix` |
+| `code-it-add-agent.sh` | `Code-It-Add-Agent.ps1` | Have an in-container agent add a new agent definition on a branch |
+| `code-it-add-toolchain.sh` | `Code-It-Add-Toolchain.ps1` | Have an in-container agent add a new toolchain definition on a branch |
+| - | `UseIsolatedAgentRepos.ps1` | Helper functions for a local-clone Git workflow isolated from remotes |
+| `XS/code-it.sh` | `XS/Code-It.ps1` | Minimal, self-maintained Dockerfile version ([XS README](XS/README.md)) |
 
 ### Exiting a container
 
