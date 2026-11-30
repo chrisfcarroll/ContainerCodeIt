@@ -86,8 +86,9 @@ if ($zsh -and $agentArgs.Count -and -not $agentArgs[0].StartsWith('-')) {
 }
 
 # Each agent sees only its own state, kept under the save dir. A new agent needs a line here.
+# OpenCode's ~/.local/state/opencode is intentionally kept container-local (ephemeral service.json).
 $state = switch ($agent) {
-    'opencode' { '.config/opencode', '.local/share/opencode', '.local/state/opencode' }
+    'opencode' { '.config/opencode', '.local/share/opencode' }
     'claude'   { '.claude', '.claude.json' }
     'codex'    { '.codex' }
     { $_ -in 'agy', 'antigravity-cli' } { $agent = 'agy'; '.gemini/antigravity-cli', '.gemini/antigravity', '.gemini/config' }
@@ -140,7 +141,7 @@ if (-not $dryRun) {
         $answer = Read-Host 'Shall I copy your existing Claude and OpenCode config so that your containerised agents can use your current logins? [y/N]'
         $null = New-Item -ItemType Directory -Force $saveDir
         if ($answer -like 'y*') {
-            foreach ($p in '.claude', '.claude.json', '.config/opencode', '.local/share/opencode', '.local/state/opencode') {
+            foreach ($p in '.claude', '.claude.json', '.config/opencode', '.local/share/opencode') {
                 if (-not (Test-Path "$HOME/$p")) { continue }
                 $null = New-Item -ItemType Directory -Force (Split-Path "$saveDir/$p")
                 Copy-Item -Recurse -Force "$HOME/$p" "$saveDir/$p"

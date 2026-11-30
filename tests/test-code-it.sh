@@ -239,7 +239,7 @@ assert_contains "reports OpenCode config creation" "$out" "Created OpenCode conf
 save_dry="$save"; save="$real_save"
 [[ -d "$save/opencode-v2/.config/opencode" ]];      assert "save/opencode-v2/.config/opencode created" "$?"
 [[ -d "$save/opencode-v2/.local/share/opencode" ]]; assert "save/opencode-v2/.local/share/opencode created" "$?"
-[[ -d "$save/opencode-v2/.local/state/opencode" ]]; assert "save/opencode-v2/.local/state/opencode created" "$?"
+[[ ! -e "$save/opencode-v2/.local/state/opencode" ]]; assert "save/opencode-v2/.local/state/opencode is kept container-local" "$?"
 [[ "$(tr -d '[:space:]' < "$save/opencode-v2/.config/opencode/opencode.json")" == '{"$schema":"https://opencode.ai/config.json","permissions":[{"action":"*","resource":"*","effect":"allow"}]}' ]]
 assert "OpenCode config allows actions without prompts" "$?"
 [[ ! -e "$save/.claude" ]];               assert "opencode run creates no claude state" "$?"
@@ -2021,9 +2021,11 @@ assert_contains "--help documents the run-args file" "$out" "SAVE-DIR/run-args"
 
 # ---------------------------------------------------------------------------
 echo
-echo "22. Exclusive agent state: one container per agent session database"
+echo "22. Exclusive agent state: Apple container locking vs Docker/wslc sharing"
 excl="$tmp/save-excl"; mkdir -p "$excl"
 excl_args=(--work-dir "$script_dir" --save-dir "$excl")
+excl_container_args=(--runtime container "${excl_args[@]}")
+excl_container_path="$stub_darwin:$stub_container:$PATH"
 # codex keeps its state at the save-dir root and carries auth.json into a copy;
 # its lock dir is named for it
 excl_locks="$excl/.code-it-instances/codex"
@@ -2031,35 +2033,39 @@ slot1_mount="-v \"$excl/.codex:/home/agent1/.codex\""
 # A pid that is certainly not running: a child that has already exited
 sh -c 'exit 0' & dead_pid=$!; wait "$dead_pid"
 
-# (a) no lock: slot 1, no warning, and a dry run takes no lock
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent codex --dry-run "${excl_args[@]}" 2>&1)
+# (a) Apple container, no lock: slot 1, no warning, and a dry run takes no lock
+out=$(PATH="$excl_container_path" "$code_it" --agent codex --dry-run "${excl_container_args[@]}" 2>&1)
 assert_contains "no lock: slot 1 is mounted" "$out" "$slot1_mount"
 [[ "$out" != *"Another codex container"* ]]; assert "no lock: no warning" "$?"
 [[ ! -e "$excl_locks/1.lock" ]]; assert "dry run takes no lock" "$?"
 
-# (b) slot 1 held by a live process (this test): warn and mount slot 2
+# (b) Apple container, slot 1 held by a live process (this test): warn and mount slot 2
 mkdir -p "$excl_locks" "$excl/.codex"
 echo '{"anthropic":{"type":"api"}}' > "$excl/.codex/auth.json"
 echo "$$" > "$excl_locks/1.lock"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent codex --dry-run "${excl_args[@]}" 2>&1)
+out=$(PATH="$excl_container_path" "$code_it" --agent codex --dry-run "${excl_container_args[@]}" 2>&1)
 assert_contains "held lock: warns of the other container" "$out" "Warning: Another codex container is using $excl/.codex"
 assert_contains "held lock: slot 2 is mounted" "$out" "-v \"$excl_locks/2/.codex:/home/agent1/.codex\""
 [[ ! -e "$excl_locks/2" ]]; assert "dry run copies nothing" "$?"
 
-# (c) a real (stub) run holds slot 2's lock while the container runs, carries auth.json
-# over, and frees the lock afterwards
+# (c) Apple container, a real (stub) run holds slot 2's lock while the container runs,
+# carries auth.json over, and frees the lock afterwards
 stub_locks="$tmp/stub-locks"; mkdir -p "$stub_locks"
-cat > "$stub_locks/docker" <<'EOF'
+cat > "$stub_locks/container" <<'EOF'
 #!/bin/sh
 case "$1" in
-    images) echo "code-it-alpine-dotnet-node:latest" ;;
-    image)  echo "${STUB_IMAGE_TOOLCHAINS-dotnet,node}" ;;
-    run)    echo "STUB-DOCKER-RUN $*"; echo "LOCKS-DURING-RUN: $(cd "$STUB_LOCK_DIR" && ls *.lock | tr '\n' ' ')" ;;
-    *)      echo "stub docker: $*" ;;
+    image)  case "$2" in
+                ls)      echo "code-it-alpine-dotnet-node  latest" ;;
+                inspect) case "$*" in *code-it.agent-binaries*) echo "${STUB_IMAGE_AGENT_BINARIES-}" ;; *code-it.agents*) echo "${STUB_IMAGE_AGENTS-}" ;; *) echo "${STUB_IMAGE_TOOLCHAINS-dotnet,node}" ;; esac ;;
+                *)       echo "stub container: $*" ;;
+            esac ;;
+    run)    echo "STUB-CONTAINER-RUN $*"; echo "LOCKS-DURING-RUN: $(cd "$STUB_LOCK_DIR" && ls *.lock | tr '\n' ' ')" ;;
+    *)      echo "stub container: $*" ;;
 esac
 EOF
-chmod +x "$stub_locks/docker"
-out=$(STUB_LOCK_DIR="$excl_locks" PATH="$stub_locks:$PATH" "$code_it" --agent codex "${excl_args[@]}" 2>&1)
+chmod +x "$stub_locks/container"
+excl_locks_path="$stub_darwin:$stub_locks:$PATH"
+out=$(STUB_LOCK_DIR="$excl_locks" PATH="$excl_locks_path" "$code_it" --agent codex "${excl_container_args[@]}" 2>&1)
 assert_contains "real run mounts slot 2" "$out" "-v $excl_locks/2/.codex:/home/agent1/.codex"
 assert_contains "real run holds slot 2's lock while running" "$out" "LOCKS-DURING-RUN: 1.lock 2.lock"
 [[ "$out" != *"no saved login"* ]]; assert "auth.json to carry: no login note" "$?"
@@ -2071,62 +2077,79 @@ assert "auth.json is carried into the copy" "$?"
 # (d) a newer auth.json in slot 1 refreshes the copy's; an older one does not
 echo '{"anthropic":{"type":"oauth"}}' > "$excl/.codex/auth.json"
 touch -t 203001010000 "$excl/.codex/auth.json"
-STUB_LOCK_DIR="$excl_locks" PATH="$stub_locks:$PATH" "$code_it" --agent codex "${excl_args[@]}" >/dev/null 2>&1
+STUB_LOCK_DIR="$excl_locks" PATH="$excl_locks_path" "$code_it" --agent codex "${excl_container_args[@]}" >/dev/null 2>&1
 cmp -s "$excl/.codex/auth.json" "$excl_locks/2/.codex/auth.json"
 assert "a newer auth.json refreshes the copy" "$?"
 echo '{"in":"copy"}' > "$excl_locks/2/.codex/auth.json"
 touch -t 203101010000 "$excl_locks/2/.codex/auth.json"
-STUB_LOCK_DIR="$excl_locks" PATH="$stub_locks:$PATH" "$code_it" --agent codex "${excl_args[@]}" >/dev/null 2>&1
+STUB_LOCK_DIR="$excl_locks" PATH="$excl_locks_path" "$code_it" --agent codex "${excl_container_args[@]}" >/dev/null 2>&1
 grep -q '"in":"copy"' "$excl_locks/2/.codex/auth.json"
 assert "an older auth.json leaves the copy's alone" "$?"
 
 # (e) slots 1 and 2 held: slot 3
 echo "$$" > "$excl_locks/2.lock"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent codex --dry-run "${excl_args[@]}" 2>&1)
+out=$(PATH="$excl_container_path" "$code_it" --agent codex --dry-run "${excl_container_args[@]}" 2>&1)
 assert_contains "slots 1 and 2 held: slot 3 is mounted" "$out" "$excl_locks/3/.codex:/home/agent1/.codex"
 rm -f "$excl_locks/2.lock"
 
 # (f) a stale lock (its process has exited): slot 1, no warning; a real run replaces it
 echo "$dead_pid" > "$excl_locks/1.lock"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent codex --dry-run "${excl_args[@]}" 2>&1)
+out=$(PATH="$excl_container_path" "$code_it" --agent codex --dry-run "${excl_container_args[@]}" 2>&1)
 assert_contains "stale lock: slot 1 is mounted" "$out" "$slot1_mount"
 [[ "$out" != *"Another codex container"* ]]; assert "stale lock: no warning" "$?"
-out=$(STUB_LOCK_DIR="$excl_locks" PATH="$stub_locks:$PATH" "$code_it" --agent codex "${excl_args[@]}" 2>&1)
+out=$(STUB_LOCK_DIR="$excl_locks" PATH="$excl_locks_path" "$code_it" --agent codex "${excl_container_args[@]}" 2>&1)
 assert_contains "stale lock: a real run takes slot 1" "$out" "LOCKS-DURING-RUN: 1.lock"
 [[ ! -e "$excl_locks/1.lock" ]]; assert "stale lock: removed after the run" "$?"
 
-# (g) an agent without AGENT_EXCLUSIVE_DIRS takes no lock
+# (g) an agent without AGENT_EXCLUSIVE_DIRS takes no lock even under Apple container
 rm -rf "$excl/.code-it-instances"
-PATH="$stub_docker:$PATH" "$code_it" -c "${excl_args[@]}" >/dev/null 2>&1
+PATH="$excl_container_path" "$code_it" -c "${excl_container_args[@]}" >/dev/null 2>&1
 [[ ! -e "$excl/.code-it-instances" ]]; assert "claude takes no lock" "$?"
 
-# (h) opencode (the default agent): both its data and its shared-service state are
-# exclusive, locked under its own save subdir, apart from codex's
+# (h) opencode (the default agent) under Apple container: its data dir is exclusive,
+# locked under its own save subdir apart from codex's, while ~/.local/state/opencode
+# stays container-local (not mounted)
 v2_locks="$excl/opencode-v2/.code-it-instances/opencode"
 mkdir -p "$v2_locks"; echo "$$" > "$v2_locks/1.lock"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent opencode --dry-run "${excl_args[@]}" 2>&1)
+out=$(PATH="$excl_container_path" "$code_it" --agent opencode --dry-run "${excl_container_args[@]}" 2>&1)
 assert_contains "v2 held lock: warns of the other container" "$out" "Warning: Another opencode container is using $excl/opencode-v2/.local/share/opencode"
 assert_contains "v2 held lock: data from slot 2" "$out" "-v \"$v2_locks/2/.local/share/opencode:/home/agent1/.local/share/opencode\""
-assert_contains "v2 held lock: shared-service state from slot 2" "$out" "-v \"$v2_locks/2/.local/state/opencode:/home/agent1/.local/state/opencode\""
+[[ "$out" != *".local/state/opencode"* ]]; assert "v2 held lock: .local/state/opencode is not mounted" "$?"
 assert_contains "v2 held lock: config is still shared" "$out" "-v \"$excl/opencode-v2/.config/opencode:/home/agent1/.config/opencode\""
 assert_contains "v2 new copy: says it has no saved login" "$out" "This copy has no saved login"
 mkdir -p "$excl/opencode-v2/.local/share/opencode"
 echo '{"old":"style"}' > "$excl/opencode-v2/.local/share/opencode/auth.json"
-out=$(STUB_LOCK_DIR="$v2_locks" PATH="$stub_locks:$PATH" "$code_it" --agent opencode "${excl_args[@]}" 2>&1)
+out=$(STUB_LOCK_DIR="$v2_locks" PATH="$excl_locks_path" "$code_it" --agent opencode "${excl_container_args[@]}" 2>&1)
 assert_contains "v2 real run holds slot 2's lock" "$out" "LOCKS-DURING-RUN: 1.lock 2.lock"
-[[ -d "$v2_locks/2/.local/state/opencode" ]]; assert "v2 copy has its own shared-service state" "$?"
+[[ ! -e "$v2_locks/2/.local/state/opencode" ]]; assert "v2 copy creates no host .local/state/opencode" "$?"
 [[ ! -e "$v2_locks/2/.local/share/opencode/auth.json" ]]; assert "v2 carries no auth.json (its login is in its database)" "$?"
-out=$(STUB_LOCK_DIR="$v2_locks" PATH="$stub_locks:$PATH" "$code_it" --agent opencode "${excl_args[@]}" 2>&1)
+out=$(STUB_LOCK_DIR="$v2_locks" PATH="$excl_locks_path" "$code_it" --agent opencode "${excl_container_args[@]}" 2>&1)
 [[ "$out" != *"no saved login"* ]]; assert "v2 reused copy: no login note (it keeps its own)" "$?"
 rm -f "$v2_locks/1.lock"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent opencode --dry-run "${excl_args[@]}" 2>&1)
-assert_contains "v2 free: slot 1 state is mounted" "$out" "-v \"$excl/opencode-v2/.local/state/opencode:/home/agent1/.local/state/opencode\""
+out=$(PATH="$excl_container_path" "$code_it" --agent opencode --dry-run "${excl_container_args[@]}" 2>&1)
+assert_contains "v2 free: slot 1 data is mounted" "$out" "-v \"$excl/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode\""
+[[ "$out" != *".local/state/opencode"* ]]; assert "v2 free: .local/state/opencode is not mounted" "$?"
 mkdir -p "$excl_locks"; echo "$$" > "$excl_locks/1.lock"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --agent opencode --dry-run "${excl_args[@]}" 2>&1)
+out=$(PATH="$excl_container_path" "$code_it" --agent opencode --dry-run "${excl_container_args[@]}" 2>&1)
 [[ "$out" != *"Another opencode container"* ]]; assert "a codex lock does not affect opencode" "$?"
-rm -rf "$excl/.code-it-instances"
 
-# (i) help documents it
+# (i) Docker and wslc share one Linux kernel: ignore locks, take no lock, and share slot 1 directly
+out=$(PATH="$stub_docker:$PATH" "$code_it" --agent codex --dry-run "${excl_args[@]}" 2>&1)
+assert_contains "docker codex with live lock: still mounts slot 1" "$out" "$slot1_mount"
+[[ "$out" != *"Another codex container"* ]]; assert "docker codex with live lock: no warning" "$?"
+rm -rf "$excl/.code-it-instances" "$excl/opencode-v2/.code-it-instances"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --agent opencode "${excl_args[@]}" 2>&1)
+assert_contains "docker opencode: mounts slot 1 directly" "$out" "-v $excl/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode"
+[[ "$out" != *"Another opencode container"* ]]; assert "docker opencode: no exclusive-state warning" "$?"
+[[ ! -e "$excl/opencode-v2/.code-it-instances" ]]; assert "docker opencode: creates no lock dir" "$?"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --agent codex "${excl_args[@]}" 2>&1)
+assert_contains "docker codex: mounts slot 1 directly" "$out" "-v $excl/.codex:/home/agent1/.codex"
+[[ ! -e "$excl/.code-it-instances" ]]; assert "docker codex: creates no lock dir" "$?"
+out=$(PATH="$stub_wslc:$PATH" "$code_it" --runtime wslc --agent opencode "${excl_args[@]}" 2>&1)
+assert_contains "wslc opencode: mounts slot 1 directly" "$out" "-v $excl/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode"
+[[ ! -e "$excl/opencode-v2/.code-it-instances" ]]; assert "wslc opencode: creates no lock dir" "$?"
+
+# (j) help documents it
 out=$(PATH="$stub_docker:$PATH" "$code_it" --help)
 assert_contains "--help documents exclusive state" "$out" "AGENT_EXCLUSIVE_DIRS"
 

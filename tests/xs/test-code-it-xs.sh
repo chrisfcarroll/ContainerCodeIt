@@ -132,7 +132,7 @@ out=$(run_xs)
 assert_contains "opencode is the default agent" "$out" "[CODE_AGENT=opencode]"
 assert_contains "opencode's config is mounted" "$out" "[$save/.config/opencode:/home/agent1/.config/opencode]"
 assert_contains "opencode's data is mounted" "$out" "[$save/.local/share/opencode:/home/agent1/.local/share/opencode]"
-assert_contains "opencode's state is mounted" "$out" "[$save/.local/state/opencode:/home/agent1/.local/state/opencode]"
+assert_not_contains "opencode's state dir is kept container-local" "$out" ".local/state/opencode"
 assert_not_contains "opencode does not see claude's state" "$out" ".claude"
 out=$(run_xs -c)
 assert_contains "-c runs claude" "$out" "[CODE_AGENT=claude]"

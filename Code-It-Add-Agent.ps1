@@ -121,9 +121,10 @@ If it passes the gate:
      If its command name differs from the agent name, set AGENT_ALIASES to it
      (as agy for antigravity-cli), so --agent takes either.
      If its state paths are the same as another agent's, also set AGENT_SAVE_SUBDIR so its state is kept separately.
-     If it keeps a database in a state directory that two containers must not
-     use at once (as opencode's SQLite sessions), list that directory in
-     AGENT_EXCLUSIVE_DIRS and its credential files in AGENT_EXCLUSIVE_CARRY.
+     If it keeps a SQLite database in a state directory that containers in separate
+     VMs (Apple container) must not share at once (as opencode's SQLite sessions),
+     list that directory in AGENT_EXCLUSIVE_DIRS and its credential files in
+     AGENT_EXCLUSIVE_CARRY.
      Also set AGENT_MODEL_FILE (if JSON), AGENT_PERMISSIONS, and AGENT_TRUST_ENV
      where applicable.
    - install.dockerfile: install from the official channel only, as user agent1,

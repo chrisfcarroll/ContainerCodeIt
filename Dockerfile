@@ -134,7 +134,7 @@ WORKDIR /work
 # Also mount the state paths for whichever agent you run (see agents/*/config):
 # 1. Work directory, at /work/<parent>/<name> (CODE_IT_WORK_DIR)
 # 2. Agent state under ~/.config/code-it (e.g. ~/.claude + ~/.claude.json,
-#    opencode-v2/{.config,.local/share,.local/state}/opencode, ~/.codex,
+#    opencode-v2/{.config,.local/share}/opencode, ~/.codex,
 #    or ~/.gemini/{antigravity-cli,antigravity,config})
 # 3. Host package caches, READ-ONLY, for the package repos selected at build time:
 #    ~/.nuget/packages-host (NuGet, a fallbackPackageFolder)

@@ -80,8 +80,9 @@ if [[ "$zsh_flag" == true ]]; then
 fi
 
 # Each agent sees only its own state, kept under the save dir. A new agent needs a line here.
+# OpenCode's ~/.local/state/opencode is intentionally kept container-local (ephemeral service.json).
 case "$agent" in
-    opencode) state=(.config/opencode .local/share/opencode .local/state/opencode) ;;
+    opencode) state=(.config/opencode .local/share/opencode) ;;
     claude)   state=(.claude .claude.json) ;;
     codex)    state=(.codex) ;;
     agy|antigravity-cli) agent=agy; state=(.gemini/antigravity-cli .gemini/antigravity .gemini/config) ;;
@@ -149,7 +150,7 @@ if [[ "$dry_run" == false ]]; then
         read -r -p "Shall I copy your existing Claude and OpenCode config so that your containerised agents can use your current logins? [y/N] " answer || true
         mkdir -p "$save_dir"
         if [[ "$answer" == [Yy]* ]]; then
-            for p in .claude .claude.json .config/opencode .local/share/opencode .local/state/opencode; do
+            for p in .claude .claude.json .config/opencode .local/share/opencode; do
                 [[ -e "$HOME/$p" ]] || continue
                 mkdir -p "$(dirname "$save_dir/$p")"
                 cp -Rp "$HOME/$p" "$save_dir/$p"

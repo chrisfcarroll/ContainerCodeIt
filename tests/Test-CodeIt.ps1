@@ -379,7 +379,7 @@ Assert "real run exit code 0" ($r.code -eq 0)
 Assert-Contains "reports OpenCode config creation" $r.out 'Created OpenCode configuration'
 Assert "save/opencode-v2/.config/opencode created" (Test-Path "$save/opencode-v2/.config/opencode" -PathType Container)
 Assert "save/opencode-v2/.local/share/opencode created" (Test-Path "$save/opencode-v2/.local/share/opencode" -PathType Container)
-Assert "save/opencode-v2/.local/state/opencode created" (Test-Path "$save/opencode-v2/.local/state/opencode" -PathType Container)
+Assert "save/opencode-v2/.local/state/opencode is kept container-local" (-not (Test-Path "$save/opencode-v2/.local/state/opencode"))
 $opencodeV2Config = Get-Content "$save/opencode-v2/.config/opencode/opencode.json" -Raw | ConvertFrom-Json
 Assert "OpenCode default config permits all actions" ($opencodeV2Config.permissions[0].action -eq '*' -and $opencodeV2Config.permissions[0].effect -eq 'allow')
 Assert "opencode run creates no claude state" (-not (Test-Path "$save/.claude"))
@@ -1967,10 +1967,12 @@ Assert-Contains "-runtime completes its values" $r.out 'RUNTIME:docker container
 Assert-Contains "-locale completes like-host" $r.out 'LOCALE:like-host C.UTF-8'
 
 # ---------------------------------------------------------------------------
-"14. Exclusive agent state: one container per agent session database"
+"14. Exclusive agent state: Apple container locking vs Docker/wslc sharing"
 $excl = Join-Path $tmp 'save-excl'
 $null = New-Item -ItemType Directory -Force -Path $excl
-$exclArgs  = @('-WorkDirToMount', $scriptDir, '-saveDir', $excl)
+$exclArgs          = @('-WorkDirToMount', $scriptDir, '-saveDir', $excl)
+$exclContainerArgs = @('-runtime', 'container') + $exclArgs
+$exclContainerPath = "$stubContainer$sep$origPath"
 # codex keeps its state at the save-dir root and carries auth.json into a copy;
 # its lock dir is named for it
 $exclLocks = "$excl/.code-it-instances/codex"
@@ -1978,123 +1980,162 @@ $slot1Mount = "-v `"$excl/.codex:/home/agent1/.codex`""
 # A pid that is certainly not running: a child that has already exited
 $deadPid = (Start-Process -FilePath $pwshExe -ArgumentList '-NoProfile', '-Command', 'exit 0' -PassThru -Wait).Id
 
-# (a) no lock: slot 1, no warning, and a dry run takes no lock
-$r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclArgs) $stubPath
-Assert-Contains "no lock: slot 1 is mounted" $r.out $slot1Mount
-Assert "no lock: no warning" (-not $r.out.Contains('Another codex container'))
-Assert "dry run takes no lock" (-not (Test-Path "$exclLocks/1.lock"))
-
-# (b) slot 1 held by a live process (this test): warn and mount slot 2
-$null = New-Item -ItemType Directory -Force -Path $exclLocks, "$excl/.codex"
-Set-Content -Path "$excl/.codex/auth.json" -Value '{"anthropic":{"type":"api"}}'
-Set-Content -Path "$exclLocks/1.lock" -Value "$PID"
-$r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclArgs) $stubPath
-Assert-Contains "held lock: warns of the other container" $r.out "Another codex container is using $excl/.codex"
-Assert-Contains "held lock: slot 2 is mounted" $r.out "-v `"$exclLocks/2/.codex:/home/agent1/.codex`""
-Assert "dry run copies nothing" (-not (Test-Path "$exclLocks/2"))
-
-# (c) a real (stub) run holds slot 2's lock while the container runs, carries auth.json
-# over, and frees the lock afterwards
 $stubLocks = Join-Path $tmp 'stub-locks'
 $null = New-Item -ItemType Directory -Force -Path $stubLocks
 if ($onWindows) {
-    Set-Content -Path (Join-Path $stubLocks 'docker.cmd') -Value @'
+    Set-Content -Path (Join-Path $stubLocks 'container.cmd') -Value @'
 @echo off
-if "%~1"=="images" echo code-it-alpine-dotnet-node:latest& goto :eof
-if "%~1"=="image" echo dotnet,node& goto :eof
+if "%~1"=="image" if "%~2"=="ls" echo code-it-alpine-dotnet-node  latest& goto :eof
+if "%~1"=="image" if "%~2"=="inspect" echo %* | findstr /c:"code-it.agent-binaries" >nul && (
+    if defined STUB_IMAGE_AGENT_BINARIES (echo %STUB_IMAGE_AGENT_BINARIES%) else (echo.)
+    goto :eof
+)
+if "%~1"=="image" if "%~2"=="inspect" echo %* | findstr /c:"code-it.agents" >nul && (
+    if defined STUB_IMAGE_AGENTS (echo %STUB_IMAGE_AGENTS%) else (echo.)
+    goto :eof
+)
+if "%~1"=="image" if "%~2"=="inspect" (
+    if defined STUB_IMAGE_TOOLCHAINS (echo %STUB_IMAGE_TOOLCHAINS%) else (echo dotnet,node)
+    goto :eof
+)
 if "%~1"=="run" (
-    echo STUB-DOCKER-RUN %*
+    echo STUB-CONTAINER-RUN %*
     for %%f in ("%STUB_LOCK_DIR%\*.lock") do echo LOCK-DURING-RUN: %%~nxf
     goto :eof
 )
-echo stub docker: %*
+echo stub container: %*
 '@
 } else {
-    Set-Content -Path (Join-Path $stubLocks 'docker') -Value @'
+    Set-Content -Path (Join-Path $stubLocks 'container') -Value @'
 #!/bin/sh
 case "$1" in
-    images) echo "code-it-alpine-dotnet-node:latest" ;;
-    image)  echo "dotnet,node" ;;
-    run)    echo "STUB-DOCKER-RUN $*"; for f in "$STUB_LOCK_DIR"/*.lock; do echo "LOCK-DURING-RUN: ${f##*/}"; done ;;
-    *)      echo "stub docker: $*" ;;
+    image)  case "$2" in
+                ls)      echo "code-it-alpine-dotnet-node  latest" ;;
+                inspect) case "$*" in *code-it.agent-binaries*) echo "${STUB_IMAGE_AGENT_BINARIES-}" ;; *code-it.agents*) echo "${STUB_IMAGE_AGENTS-}" ;; *) echo "${STUB_IMAGE_TOOLCHAINS-dotnet,node}" ;; esac ;;
+                *)       echo "stub container: $*" ;;
+            esac ;;
+    run)    echo "STUB-CONTAINER-RUN $*"; for f in "$STUB_LOCK_DIR"/*.lock; do echo "LOCK-DURING-RUN: ${f##*/}"; done ;;
+    *)      echo "stub container: $*" ;;
 esac
 '@
-    chmod +x (Join-Path $stubLocks 'docker')
+    chmod +x (Join-Path $stubLocks 'container')
 }
 $stubLocksPath = "$stubLocks$sep$origPath"
-$env:STUB_LOCK_DIR = $exclLocks
-$r = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclArgs) $stubLocksPath
-Assert-Contains "real run mounts slot 2" $r.out "$exclLocks/2/.codex:/home/agent1/.codex"
-Assert-Contains "real run holds slot 2's lock while running" $r.out 'LOCK-DURING-RUN: 2.lock'
-Assert-Contains "real run sees the other run's lock" $r.out 'LOCK-DURING-RUN: 1.lock'
-Assert "auth.json to carry: no login note" (-not $r.out.Contains('no saved login'))
-Assert "real run frees its lock afterwards" (-not (Test-Path "$exclLocks/2.lock"))
-Assert "real run leaves the other run's lock alone" (Test-Path "$exclLocks/1.lock")
-$slot2Auth = "$exclLocks/2/.codex/auth.json"
-Assert "auth.json is carried into the copy" ((Test-Path $slot2Auth) -and
-    (Get-Content $slot2Auth -Raw) -eq (Get-Content "$excl/.codex/auth.json" -Raw))
 
-# (d) a newer auth.json in slot 1 refreshes the copy's; an older one does not
-Set-Content -Path "$excl/.codex/auth.json" -Value '{"anthropic":{"type":"oauth"}}'
-(Get-Item "$excl/.codex/auth.json").LastWriteTimeUtc = [datetime]'2030-01-01'
-$null = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclArgs) $stubLocksPath
-Assert "a newer auth.json refreshes the copy" ((Get-Content $slot2Auth -Raw).Contains('oauth'))
-Set-Content -Path $slot2Auth -Value '{"in":"copy"}'
-(Get-Item $slot2Auth).LastWriteTimeUtc = [datetime]'2031-01-01'
-$null = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclArgs) $stubLocksPath
-Assert "an older auth.json leaves the copy's alone" ((Get-Content $slot2Auth -Raw).Contains('"in":"copy"'))
+try {
+    $env:CODE_IT_PLATFORM = 'macos'
 
-# (e) slots 1 and 2 held: slot 3
-Set-Content -Path "$exclLocks/2.lock" -Value "$PID"
+    # (a) Apple container, no lock: slot 1, no warning, and a dry run takes no lock
+    $r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert-Contains "no lock: slot 1 is mounted" $r.out $slot1Mount
+    Assert "no lock: no warning" (-not $r.out.Contains('Another codex container'))
+    Assert "dry run takes no lock" (-not (Test-Path "$exclLocks/1.lock"))
+
+    # (b) Apple container, slot 1 held by a live process (this test): warn and mount slot 2
+    $null = New-Item -ItemType Directory -Force -Path $exclLocks, "$excl/.codex"
+    Set-Content -Path "$excl/.codex/auth.json" -Value '{"anthropic":{"type":"api"}}'
+    Set-Content -Path "$exclLocks/1.lock" -Value "$PID"
+    $r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert-Contains "held lock: warns of the other container" $r.out "Another codex container is using $excl/.codex"
+    Assert-Contains "held lock: slot 2 is mounted" $r.out "-v `"$exclLocks/2/.codex:/home/agent1/.codex`""
+    Assert "dry run copies nothing" (-not (Test-Path "$exclLocks/2"))
+
+    # (c) Apple container, a real (stub) run holds slot 2's lock while the container runs,
+    # carries auth.json over, and frees the lock afterwards
+    $env:STUB_LOCK_DIR = $exclLocks
+    $r = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclContainerArgs) $stubLocksPath
+    Assert-Contains "real run mounts slot 2" $r.out "$exclLocks/2/.codex:/home/agent1/.codex"
+    Assert-Contains "real run holds slot 2's lock while running" $r.out 'LOCK-DURING-RUN: 2.lock'
+    Assert-Contains "real run sees the other run's lock" $r.out 'LOCK-DURING-RUN: 1.lock'
+    Assert "auth.json to carry: no login note" (-not $r.out.Contains('no saved login'))
+    Assert "real run frees its lock afterwards" (-not (Test-Path "$exclLocks/2.lock"))
+    Assert "real run leaves the other run's lock alone" (Test-Path "$exclLocks/1.lock")
+    $slot2Auth = "$exclLocks/2/.codex/auth.json"
+    Assert "auth.json is carried into the copy" ((Test-Path $slot2Auth) -and
+        (Get-Content $slot2Auth -Raw) -eq (Get-Content "$excl/.codex/auth.json" -Raw))
+
+    # (d) a newer auth.json in slot 1 refreshes the copy's; an older one does not
+    Set-Content -Path "$excl/.codex/auth.json" -Value '{"anthropic":{"type":"oauth"}}'
+    (Get-Item "$excl/.codex/auth.json").LastWriteTimeUtc = [datetime]'2030-01-01'
+    $null = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclContainerArgs) $stubLocksPath
+    Assert "a newer auth.json refreshes the copy" ((Get-Content $slot2Auth -Raw).Contains('oauth'))
+    Set-Content -Path $slot2Auth -Value '{"in":"copy"}'
+    (Get-Item $slot2Auth).LastWriteTimeUtc = [datetime]'2031-01-01'
+    $null = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclContainerArgs) $stubLocksPath
+    Assert "an older auth.json leaves the copy's alone" ((Get-Content $slot2Auth -Raw).Contains('"in":"copy"'))
+
+    # (e) slots 1 and 2 held: slot 3
+    Set-Content -Path "$exclLocks/2.lock" -Value "$PID"
+    $r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert-Contains "slots 1 and 2 held: slot 3 is mounted" $r.out "$exclLocks/3/.codex:/home/agent1/.codex"
+    Remove-Item -Force "$exclLocks/2.lock"
+
+    # (f) a stale lock (its process has exited): slot 1, no warning; a real run replaces it
+    Set-Content -Path "$exclLocks/1.lock" -Value "$deadPid"
+    $r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert-Contains "stale lock: slot 1 is mounted" $r.out $slot1Mount
+    Assert "stale lock: no warning" (-not $r.out.Contains('Another codex container'))
+    $r = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclContainerArgs) $stubLocksPath
+    Assert-Contains "stale lock: a real run takes slot 1" $r.out 'LOCK-DURING-RUN: 1.lock'
+    Assert "stale lock: removed after the run" (-not (Test-Path "$exclLocks/1.lock"))
+    Remove-Item Env:STUB_LOCK_DIR
+
+    # (g) an agent without AGENT_EXCLUSIVE_DIRS takes no lock even under Apple container
+    Remove-Item -Recurse -Force "$excl/.code-it-instances"
+    $null = Invoke-Scenario $codeIt (@('-c') + $exclContainerArgs) $exclContainerPath
+    Assert "claude takes no lock" (-not (Test-Path "$excl/.code-it-instances"))
+
+    # (h) opencode (the default agent) under Apple container: its data dir is exclusive,
+    # locked under its own save subdir apart from codex's, while ~/.local/state/opencode
+    # stays container-local (not mounted)
+    $v2Locks = "$excl/opencode-v2/.code-it-instances/opencode"
+    $null = New-Item -ItemType Directory -Force -Path $v2Locks, "$excl/opencode-v2/.local/share/opencode"
+    Set-Content -Path "$v2Locks/1.lock" -Value "$PID"
+    $r = Invoke-Scenario $codeIt (@('-agent', 'opencode', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert-Contains "v2 held lock: warns of the other container" $r.out "Another opencode container is using $excl/opencode-v2/.local/share/opencode"
+    Assert-Contains "v2 held lock: data from slot 2" $r.out "-v `"$v2Locks/2/.local/share/opencode:/home/agent1/.local/share/opencode`""
+    Assert "v2 held lock: .local/state/opencode is not mounted" (-not $r.out.Contains('.local/state/opencode'))
+    Assert-Contains "v2 held lock: config is still shared" $r.out "-v `"$excl/opencode-v2/.config/opencode:/home/agent1/.config/opencode`""
+    Assert-Contains "v2 new copy: says it has no saved login" $r.out 'This copy has no saved login'
+    Set-Content -Path "$excl/opencode-v2/.local/share/opencode/auth.json" -Value '{"old":"style"}'
+    $env:STUB_LOCK_DIR = $v2Locks
+    $r = Invoke-Scenario $codeIt (@('-agent', 'opencode') + $exclContainerArgs) $stubLocksPath
+    Assert-Contains "v2 real run holds slot 2's lock" $r.out 'LOCK-DURING-RUN: 2.lock'
+    Assert "v2 copy creates no host .local/state/opencode" (-not (Test-Path "$v2Locks/2/.local/state/opencode"))
+    Assert "v2 carries no auth.json (its login is in its database)" (-not (Test-Path "$v2Locks/2/.local/share/opencode/auth.json"))
+    $r = Invoke-Scenario $codeIt (@('-agent', 'opencode') + $exclContainerArgs) $stubLocksPath
+    Remove-Item Env:STUB_LOCK_DIR
+    Assert "v2 reused copy: no login note (it keeps its own)" (-not $r.out.Contains('no saved login'))
+    Remove-Item -Force "$v2Locks/1.lock"
+    $r = Invoke-Scenario $codeIt (@('-agent', 'opencode', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert-Contains "v2 free: slot 1 data is mounted" $r.out "-v `"$excl/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode`""
+    Assert "v2 free: .local/state/opencode is not mounted" (-not $r.out.Contains('.local/state/opencode'))
+    $null = New-Item -ItemType Directory -Force -Path $exclLocks
+    Set-Content -Path "$exclLocks/1.lock" -Value "$PID"
+    $r = Invoke-Scenario $codeIt (@('-agent', 'opencode', '-dryRun') + $exclContainerArgs) $exclContainerPath
+    Assert "a codex lock does not affect opencode" (-not $r.out.Contains('Another opencode container'))
+} finally {
+    $env:CODE_IT_PLATFORM = $null
+    Remove-Item Env:STUB_LOCK_DIR -ErrorAction SilentlyContinue
+}
+
+# (i) Docker and wslc share one Linux kernel: ignore locks, take no lock, and share slot 1 directly
 $r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclArgs) $stubPath
-Assert-Contains "slots 1 and 2 held: slot 3 is mounted" $r.out "$exclLocks/3/.codex:/home/agent1/.codex"
-Remove-Item -Force "$exclLocks/2.lock"
+Assert-Contains "docker codex with live lock: still mounts slot 1" $r.out $slot1Mount
+Assert "docker codex with live lock: no warning" (-not $r.out.Contains('Another codex container'))
+Remove-Item -Recurse -Force "$excl/.code-it-instances", "$excl/opencode-v2/.code-it-instances" -ErrorAction SilentlyContinue
+$r = Invoke-Scenario $codeIt (@('-agent', 'opencode') + $exclArgs) $stubPath
+Assert-Contains "docker opencode: mounts slot 1 directly" $r.out "$excl/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode"
+Assert "docker opencode: no exclusive-state warning" (-not $r.out.Contains('Another opencode container'))
+Assert "docker opencode: creates no lock dir" (-not (Test-Path "$excl/opencode-v2/.code-it-instances"))
+$r = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclArgs) $stubPath
+Assert-Contains "docker codex: mounts slot 1 directly" $r.out "$excl/.codex:/home/agent1/.codex"
+Assert "docker codex: creates no lock dir" (-not (Test-Path "$excl/.code-it-instances"))
+$r = Invoke-Scenario $codeIt (@('-runtime', 'wslc', '-agent', 'opencode') + $exclArgs) "$stubWslc$sep$origPath"
+Assert-Contains "wslc opencode: mounts slot 1 directly" $r.out "$excl/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode"
+Assert "wslc opencode: creates no lock dir" (-not (Test-Path "$excl/opencode-v2/.code-it-instances"))
 
-# (f) a stale lock (its process has exited): slot 1, no warning; a real run replaces it
-Set-Content -Path "$exclLocks/1.lock" -Value "$deadPid"
-$r = Invoke-Scenario $codeIt (@('-agent', 'codex', '-dryRun') + $exclArgs) $stubPath
-Assert-Contains "stale lock: slot 1 is mounted" $r.out $slot1Mount
-Assert "stale lock: no warning" (-not $r.out.Contains('Another codex container'))
-$r = Invoke-Scenario $codeIt (@('-agent', 'codex') + $exclArgs) $stubLocksPath
-Assert-Contains "stale lock: a real run takes slot 1" $r.out 'LOCK-DURING-RUN: 1.lock'
-Assert "stale lock: removed after the run" (-not (Test-Path "$exclLocks/1.lock"))
-Remove-Item Env:STUB_LOCK_DIR
-
-# (g) an agent without AGENT_EXCLUSIVE_DIRS takes no lock
-Remove-Item -Recurse -Force "$excl/.code-it-instances"
-$null = Invoke-Scenario $codeIt (@('-c') + $exclArgs) $stubPath
-Assert "claude takes no lock" (-not (Test-Path "$excl/.code-it-instances"))
-
-# (h) opencode (the default agent): both its data and its shared-service state are
-# exclusive, locked under its own save subdir, apart from codex's
-$v2Locks = "$excl/opencode-v2/.code-it-instances/opencode"
-$null = New-Item -ItemType Directory -Force -Path $v2Locks, "$excl/opencode-v2/.local/share/opencode"
-Set-Content -Path "$v2Locks/1.lock" -Value "$PID"
-$r = Invoke-Scenario $codeIt (@('-agent', 'opencode', '-dryRun') + $exclArgs) $stubPath
-Assert-Contains "v2 held lock: warns of the other container" $r.out "Another opencode container is using $excl/opencode-v2/.local/share/opencode"
-Assert-Contains "v2 held lock: data from slot 2" $r.out "-v `"$v2Locks/2/.local/share/opencode:/home/agent1/.local/share/opencode`""
-Assert-Contains "v2 held lock: shared-service state from slot 2" $r.out "-v `"$v2Locks/2/.local/state/opencode:/home/agent1/.local/state/opencode`""
-Assert-Contains "v2 held lock: config is still shared" $r.out "-v `"$excl/opencode-v2/.config/opencode:/home/agent1/.config/opencode`""
-Assert-Contains "v2 new copy: says it has no saved login" $r.out 'This copy has no saved login'
-Set-Content -Path "$excl/opencode-v2/.local/share/opencode/auth.json" -Value '{"old":"style"}'
-$env:STUB_LOCK_DIR = $v2Locks
-$r = Invoke-Scenario $codeIt (@('-agent', 'opencode') + $exclArgs) $stubLocksPath
-Assert-Contains "v2 real run holds slot 2's lock" $r.out 'LOCK-DURING-RUN: 2.lock'
-Assert "v2 copy has its own shared-service state" (Test-Path "$v2Locks/2/.local/state/opencode" -PathType Container)
-Assert "v2 carries no auth.json (its login is in its database)" (-not (Test-Path "$v2Locks/2/.local/share/opencode/auth.json"))
-$r = Invoke-Scenario $codeIt (@('-agent', 'opencode') + $exclArgs) $stubLocksPath
-Remove-Item Env:STUB_LOCK_DIR
-Assert "v2 reused copy: no login note (it keeps its own)" (-not $r.out.Contains('no saved login'))
-Remove-Item -Force "$v2Locks/1.lock"
-$r = Invoke-Scenario $codeIt (@('-agent', 'opencode', '-dryRun') + $exclArgs) $stubPath
-Assert-Contains "v2 free: slot 1 state is mounted" $r.out "-v `"$excl/opencode-v2/.local/state/opencode:/home/agent1/.local/state/opencode`""
-$null = New-Item -ItemType Directory -Force -Path $exclLocks
-Set-Content -Path "$exclLocks/1.lock" -Value "$PID"
-$r = Invoke-Scenario $codeIt (@('-agent', 'opencode', '-dryRun') + $exclArgs) $stubPath
-Assert "a codex lock does not affect opencode" (-not $r.out.Contains('Another opencode container'))
-Remove-Item -Recurse -Force "$excl/.code-it-instances"
-
-# (i) help documents it
+# (j) help documents it
 $r = Invoke-ScenarioCommand "Get-Help '$codeIt' -Full | Out-String -Width 200" $stubPath
 Assert-Contains "help documents exclusive state" $r.out 'AGENT_EXCLUSIVE_DIRS'
 

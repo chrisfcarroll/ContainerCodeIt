@@ -13,9 +13,9 @@ AGENT_CONFIG_LABEL='Codex configuration'
 # lives in one directory, CODEX_HOME, default ~/.codex
 AGENT_STATE_DIRS='.codex'
 AGENT_STATE_FILES=''
-# One container at a time: codex keeps SQLite databases in ~/.codex (sessions,
-# logs, memories) that concurrent containers would corrupt. A second container
-# gets its own copy, with auth.json carried over.
+# One container at a time on per-VM runtimes (Apple container): codex keeps SQLite
+# databases in ~/.codex (sessions, logs, memories) that concurrent VMs would corrupt.
+# A second Apple container gets its own copy, with auth.json carried over.
 AGENT_EXCLUSIVE_DIRS='.codex'
 AGENT_EXCLUSIVE_CARRY='.codex/auth.json'
 # Prompt translation: {args} is the agent arguments, {prompt} the opening prompt.

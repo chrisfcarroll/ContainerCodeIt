@@ -145,7 +145,7 @@ $out = Run-XS '& $x'
 Assert-Contains "opencode is the default agent" $out "[CODE_AGENT=opencode]"
 Assert-Contains "opencode's config is mounted" $out "/.config/opencode:/home/agent1/.config/opencode]"
 Assert-Contains "opencode's data is mounted" $out "/.local/share/opencode:/home/agent1/.local/share/opencode]"
-Assert-Contains "opencode's state is mounted" $out "/.local/state/opencode:/home/agent1/.local/state/opencode]"
+Assert-NotContains "opencode's state dir is kept container-local" $out ".local/state/opencode"
 Assert-NotContains "opencode does not see claude's state" $out ".claude"
 $out = Run-XS '& $x -c'
 Assert-Contains "-c runs claude" $out "[CODE_AGENT=claude]"

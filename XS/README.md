@@ -49,10 +49,11 @@ When the save dir (`~/.config/code-it-xs`) does not exist yet, code-it asks one 
 
 > Shall I copy your existing Claude and OpenCode config so that your containerised agents can use your current logins?
 
-Answer `y` to copy `~/.claude`, `~/.claude.json`, `~/.config/opencode`,
-`~/.local/share/opencode` and `~/.local/state/opencode`, where they exist, into the
-save dir. The copies include credentials, which the agent in the container can read.
-Each agent sees only its own state.
+Answer `y` to copy `~/.claude`, `~/.claude.json`, `~/.config/opencode` and
+`~/.local/share/opencode`, where they exist, into the save dir. The copies include
+credentials, which the agent in the container can read. Each agent sees only its own
+state (`~/.local/state/opencode` is kept container-local so multiple OpenCode
+containers do not clash over `service.json`).
 
 ## Options
 

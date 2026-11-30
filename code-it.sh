@@ -180,11 +180,13 @@
 #     the paths in AGENT_STATE_DIRS and AGENT_STATE_FILES of agents/NAME/config are
 #     mounted, under SAVE-DIR (or SAVE-DIR/AGENT_SAVE_SUBDIR, e.g. for opencode,
 #     whose state lives under opencode-v2/)
-#   - Only one container at a time may use an agent's AGENT_EXCLUSIVE_DIRS (opencode's
-#     session database, ~/.local/share/opencode, is corrupted if two share it). When
-#     another code-it run is using them, code-it warns and mounts a copy of its own,
-#     SAVE-DIR/.code-it-instances/AGENT/N/..., with the agent's credentials
-#     (AGENT_EXCLUSIVE_CARRY) copied in. Sessions made there stay in that copy.
+#   - Under Apple's container runtime (each container runs in its own VM), only one
+#     container at a time may use an agent's AGENT_EXCLUSIVE_DIRS (SQLite WAL databases
+#     cannot be shared across VMs). When another Apple container run is using them,
+#     code-it warns and mounts a copy of its own, SAVE-DIR/.code-it-instances/AGENT/N/...,
+#     with the agent's credentials (AGENT_EXCLUSIVE_CARRY) copied in. Sessions made there
+#     stay in that copy. Under Docker and wslc, containers share one Linux kernel and
+#     share agent state directly.
 #   - Alternatively, use ANTHROPIC_API_KEY (claude) or a provider API key env var (opencode)
 #     to avoid volume mounts for credentials
 #   - Host package caches are mounted read-only (never written) for the package
@@ -1033,14 +1035,16 @@ for arg in ${agent_cmd[@]+"${agent_cmd[@]}"}; do
     agent_cmd_print+=" $(printf '%q' "$arg")"
 done
 
-# One container at a time may use the AGENT_EXCLUSIVE_DIRS (opencode's SQLite session
-# database corrupts when containers in different VMs share it). Slot 1 is the usual
+# On Apple's container runtime, each container runs in its own Linux micro-VM, so
+# SQLite WAL locks cannot cross VM boundaries and concurrent containers would corrupt
+# AGENT_EXCLUSIVE_DIRS (e.g. opencode.db, codex SQLite DBs). Slot 1 is the usual
 # directory; when its lock is held by a running code-it, take the next free slot, an
 # empty copy under .code-it-instances/AGENT, carrying over AGENT_EXCLUSIVE_CARRY
-# (credentials). A dry run takes no lock and copies nothing.
+# (credentials). A dry run takes no lock and copies nothing. Docker and wslc share a
+# single Linux kernel across containers, so they share the state directory directly.
 instance_root=""
 exclusive_lock=""
-if [[ -n "${AGENT_EXCLUSIVE_DIRS:-}" ]]; then
+if [[ "$runtime" == "container" && -n "${AGENT_EXCLUSIVE_DIRS:-}" ]]; then
     lock_dir="$agent_save_dir/.code-it-instances/$code_agent"
     take_lock=true
     [[ "$dry_run" == true ]] && take_lock=false
@@ -1054,7 +1058,7 @@ if [[ -n "${AGENT_EXCLUSIVE_DIRS:-}" ]]; then
             for d in "${exclusive_dirs[@]}"; do
                 [[ -n "$d" ]] || continue
                 echo "Warning: Another $code_agent container is using $agent_save_dir/$d." >&2
-                echo "    Containers cannot share it (its session database would be corrupted), so this one uses its own copy:" >&2
+                echo "    Apple containers run in separate VMs and cannot share it (its session database would be corrupted), so this one uses its own copy:" >&2
                 echo "    $instance_root/$d" >&2
             done
             if [[ "$dry_run" != true ]]; then

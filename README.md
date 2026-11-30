@@ -147,7 +147,6 @@ docker run -it --rm \
     -v ~/dev/my-repos:/work/dev/my-repos \
     -v ~/.config/code-it/opencode-v2/.config/opencode:/home/agent1/.config/opencode \
     -v ~/.config/code-it/opencode-v2/.local/share/opencode:/home/agent1/.local/share/opencode \
-    -v ~/.config/code-it/opencode-v2/.local/state/opencode:/home/agent1/.local/state/opencode \
     code-it-alpine-toolchainname:latest
 ```
 
@@ -423,10 +422,19 @@ work.
 
 ### Multiple containers
 
-When running multiple OpenCode containers, code-it makes copies of the session 
-database to avoid conflicts, so multiple sessions can't share context or history.
-We try to not make you log in again. Each agent's definition says which of its
-directories this applies to, in `AGENT_EXCLUSIVE_DIRS` (below).
+On Docker and `wslc`, all containers share one Linux kernel, so multiple OpenCode or
+Codex containers can share the same login and session database directly (OpenCode's
+ephemeral `~/.local/state/opencode` is kept container-local so each container's
+background service record never clashes).
+
+On Apple's `container` runtime on macOS, each container runs in its own Linux VM.
+SQLite WAL locks cannot cross VM boundaries, so two Apple containers writing the same
+database would corrupt it. Under Apple `container`, `code-it` detects a running
+instance and gives each additional container its own isolated copy of any directory in
+`AGENT_EXCLUSIVE_DIRS` (below), carrying over credentials listed in
+`AGENT_EXCLUSIVE_CARRY`. OpenCode keeps its login inside its SQLite database, so a
+new Apple `container` copy starts logged out (later runs that get that copy keep its
+login).
 
 Multiple Claude agents get on fine, and multiple Antigravity CLI agents too: their
 state is plain files (with no OS keyring in the container, the Antigravity CLI
@@ -453,7 +461,7 @@ Each agent is a directory, `agents/<name>/`, so adding one needs no script chang
   | `AGENT_MODEL_FILE` | Optional `path:key`: the JSON file, under the agent's save dir, whose top-level `key` holds its default model; how `code-it-defaults` sets the model. Claude: `.claude/settings.json:model`; opencode: `.config/opencode/opencode.json:model`; Antigravity CLI: `.gemini/antigravity-cli/settings.json:model` |
   | `AGENT_PERMISSIONS` | Optional space-separated `file:key.path=value` settings, files under the agent's save dir, that first-run makes whether or not it copied host state, so the agent runs without permission prompts. `true`/`false` are JSON booleans. Claude: `permissions.defaultMode=bypassPermissions` and `skipDangerousModePermissionPrompt=true` in `.claude/settings.json`; opencode: `session.permissions=autoaccept` in `.config/opencode/tui.json`; Antigravity CLI: `toolPermission=always-proceed` in `.gemini/antigravity-cli/settings.json` |
   | `AGENT_TRUST_ENV` | Optional `NAME=VALUE` environment variable set in the container when `--trust-work-dir` is enabled, so the agent skips its "do you trust this folder?" prompt (e.g. `CLAUDE_CODE_SANDBOXED=1` for Claude Code) |
-  | `AGENT_EXCLUSIVE_DIRS` | Optional `:`-separated directories, from `AGENT_STATE_DIRS`, that only one container at a time may use. See [Multiple containers](#multiple-containers) |
+  | `AGENT_EXCLUSIVE_DIRS` | Optional `:`-separated directories, from `AGENT_STATE_DIRS`, that only one container at a time may use on per-VM runtimes (Apple `container`). See [Multiple containers](#multiple-containers) |
   | `AGENT_EXCLUSIVE_CARRY` | Optional `:`-separated files, relative to home, inside those directories (credentials), copied into a run's own copy |
   | `AGENT_CMD_INTERACTIVE_PROMPT`, `AGENT_CMD_INTERACTIVE_NO_PROMPT`, `AGENT_CMD_HEADLESS_PROMPT`, `AGENT_CMD_HEADLESS_NO_PROMPT` | Its command line in each mode, where `{args}` is the arguments after `--` and `{prompt}` the opening prompt |
 
@@ -698,8 +706,7 @@ The launcher scripts keep the chosen agent's state under one save dir (default `
 | `/home/agent1/.claude` | Claude only: credentials, settings, permissions, memory |
 | `/home/agent1/.claude.json` | Claude only: OAuth session data, MCP configs, preferences |
 | `/home/agent1/.config/opencode` | OpenCode: configuration, including `opencode.json` and `tui.json`, from `<save dir>/opencode-v2/` |
-| `/home/agent1/.local/share/opencode` | OpenCode: session data and provider auth database |
-| `/home/agent1/.local/state/opencode` | OpenCode: shared-service state |
+| `/home/agent1/.local/share/opencode` | OpenCode: session data and provider auth database (note: `~/.local/state/opencode` is intentionally kept container-local so ephemeral `service.json` records do not clash across containers) |
 | `/home/agent1/.codex` | Codex: configuration (`config.toml`), auth, and sessions |
 | `/home/agent1/.gemini/antigravity-cli` | Antigravity CLI: settings, conversations, cache |
 | `/home/agent1/.gemini/antigravity` | Antigravity CLI: shared agent harness state (brain, artifacts, transcripts) |

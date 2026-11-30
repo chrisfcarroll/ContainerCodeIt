@@ -9,31 +9,33 @@ coordinates readers and writers through shared memory, which only works on one
 kernel. Apple `container` gives each container its own VM, so two code-it runs that
 mount the same save dir can each write the database without seeing the other's locks.
 The database is then corrupted, and OpenCode fails with "can't create session"
-(`SQLiteError: database disk image is malformed`). With docker, all containers share
-one VM, but a host process writing the database at the same time could also corrupt it.
+(`SQLiteError: database disk image is malformed`). With Docker and `wslc`, all
+containers share one Linux kernel, so SQLite WAL coordinates concurrent containers
+safely and they can share the database directly.
 
 ## Goal
-Detect when another code-it run is already using an agent's exclusive state. Warn, and
-give the new container a copy of its own instead of the shared directory. The copy
-still has the agent's credentials, so it needs no new login.
+On per-VM runtimes (Apple `container`), detect when another code-it run is already
+using an agent's exclusive state. Warn, and give the new container a copy of its own
+instead of the shared directory. The copy still has the agent's credentials when
+`AGENT_EXCLUSIVE_CARRY` is set, so it needs no new login. On Docker and `wslc`, take
+no lock and mount the shared directory directly.
 
 ## Agent definition
 Two new optional keys in `agents/<name>/config`, so the logic stays agent-neutral:
 - `AGENT_EXCLUSIVE_DIRS`: `:`-separated directories, relative to home, from
-  `AGENT_STATE_DIRS`, that one container at a time may use.
+  `AGENT_STATE_DIRS`, that one container at a time may use on per-VM runtimes
+  (Apple `container`).
 - `AGENT_EXCLUSIVE_CARRY`: `:`-separated files, relative to home, inside those
   directories, copied into a new copy (credentials).
 
-OpenCode (v1) sets `AGENT_EXCLUSIVE_DIRS='.local/share/opencode'` and
-`AGENT_EXCLUSIVE_CARRY='.local/share/opencode/auth.json'`. Agents without the keys
-behave as today. opencode-v2 sets
-`AGENT_EXCLUSIVE_DIRS='.local/share/opencode:.local/state/opencode'`: besides the
-database, its `.local/state/opencode/service.json` records its background service (URL,
-pid, password), which in another container's VM is unreachable. It carries nothing:
-checked against 2.0.6, v2 keeps credentials in the database (`credential`, `account`
-tables) and does not import a v1 `auth.json` into a new one. Reading them out of the
-live database would be the very cross-VM access this avoids, so a new v2 copy starts
-logged out.
+OpenCode (v2) keeps `~/.local/state/opencode` container-local (not in
+`AGENT_STATE_DIRS`), because its `service.json` records a container-local PID and
+`127.0.0.1` port that no other container can reach anyway. It sets
+`AGENT_EXCLUSIVE_DIRS='.local/share/opencode'` and carries nothing: v2 keeps
+credentials in the database (`credential`, `account` tables) and does not import a
+v1 `auth.json` into a new one. Reading them out of the live database across VMs
+would be the very cross-VM access this avoids, so a new Apple `container` copy
+starts logged out. Agents without the keys behave as before.
 
 ## Slots
 - Slot 1 is the usual location, `<agent save dir>/<dir>`. Slot N (N ≥ 2) is
