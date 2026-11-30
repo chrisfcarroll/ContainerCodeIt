@@ -74,7 +74,7 @@ for arg in "$@" ; do agent_cmd="$agent_cmd ${(q)arg}" ; done
 # error on screen until Enter. CODE_IT_NO_WAIT=1 (code-it --no-wait) closes at once.
 # A plain zsh never waits: it exits with its last command's status, not a failure.
 if [ -z "${CODE_IT_NO_WAIT:-}" ] && [ "${CODE_AGENT_SHELL:-}" != "1" ] ; then
-    agent_cmd="$agent_cmd || { printf '\n%s exited with status %s. Press Enter to close. ' ${(q)agent_bin:t} \$?; read -r _; }"
+    agent_cmd="$agent_cmd || { agent_rc=\$?; printf '\n%s exited with status %s. Press Enter to close. ' ${(q)agent_bin:t} \$agent_rc; read -r _; (exit \$agent_rc); }"
 fi
 # Keep the agent's last screen before its pane is destroyed. TUI agents use the
 # terminal's alternate screen, which would otherwise restore the old pane on exit.

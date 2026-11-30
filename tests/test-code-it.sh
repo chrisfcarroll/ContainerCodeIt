@@ -1454,9 +1454,10 @@ echo agent error; exit 3
 EOF
     chmod +x "$gobin/failing"
     printf 'claude=%s/claude\nfailing=%s/failing\n' "$gobin" "$gobin" > "$gobin/agents"
-    out=$(PATH="$gobin:$PATH" CODE_AGENT=failing zsh "$tmp/go.zsh" </dev/null 2>&1)
+    out=$(PATH="$gobin:$PATH" CODE_AGENT=failing zsh "$tmp/go.zsh" </dev/null 2>&1); rc=$?
     assert_contains "go.zsh keeps a failing agent's error on screen" "$out" "agent error"
     assert_contains "go.zsh shows a failing agent's status, waiting for Enter" "$out" "failing exited with status 3. Press Enter to close."
+    [[ "$rc" == "3" ]]; assert "go.zsh preserves the failing agent's exit status after waiting" "$?"
     out=$(PATH="$gobin:$PATH" CODE_AGENT=claude zsh "$tmp/go.zsh" </dev/null 2>&1)
     [[ "$out" != *"Press Enter"* ]]; assert "go.zsh closes at once when the agent succeeds" "$?"
     out=$(PATH="$gobin:$PATH" CODE_AGENT=failing CODE_IT_NO_WAIT=1 zsh "$tmp/go.zsh" </dev/null 2>&1)
