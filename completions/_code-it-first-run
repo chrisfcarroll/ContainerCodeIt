@@ -4,17 +4,32 @@
 # Install by putting this directory on your fpath before compinit.
 
 _code_it_first_run() {
-    local prev
+    local prev root="${0:A:h}/.."
     prev=${words[CURRENT-1]}
 
+    _ci_first_run_defs() {
+        local dir="$1" key="${2:-}" d line
+        for d in "$dir"/*/(N); do
+            [[ -f "$d/config" ]] || continue
+            d=${d%/}
+            print -r -- "${d:t}"
+            if [[ -n "$key" ]]; then
+                line=$(grep -m1 "^$key=" "$d/config" 2>/dev/null || true)
+                line=${line#*=}; line=${line%$'\r'}; line=${line#\'}; line=${line%\'}; line=${line#\"}; line=${line%\"}
+                [[ -n "$line" ]] && print -r -l -- ${=line}
+            fi
+        done
+    }
+
     case $prev in
-        (--save-dir|-s|--work-dir|-w|--dockerfile-dir|--code-it-build) _files -/; return ;;
+        (--save-dir|-s|--work-dir|-w|--dockerfile-dir) _files -/; return ;;
+        (--code-it-build) _files; return ;;
         (--runtime|-r)     compadd -- docker container wslc; return ;;
-        (--toolchain|-t) compadd -- dotnet node js-node ts-node bun js-bun ts-bun python uv powershell pwsh rust go clang llvm; return ;;
-        (--agents|-a)      compadd -- $(command ls "${0:A:h}/../agents" 2>/dev/null); return ;;
+        (--toolchain|-t) compadd -- $(_ci_first_run_defs "$root/toolchains" TOOLCHAIN_ALIASES); return ;;
+        (--agent|--agents|-a) compadd -- $(_ci_first_run_defs "$root/agents" AGENT_ALIASES); return ;;
     esac
 
-    compadd -- --save-dir -s --work-dir -w --toolchain -t --agents -a \
+    compadd -- --save-dir -s --work-dir -w --toolchain -t --agent --agents -a \
         --image -i --dockerfile-dir --runtime -r --code-it-build --yes -y \
         --dry-run -d --help -h
 }

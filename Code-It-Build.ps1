@@ -476,7 +476,7 @@ try {
 
     if ($interactive -and -not $yes) {
         $answer = Read-Host 'Build now? [Y/n]'
-        if ($answer -match '^[Nn]') { Remove-Item -Recurse -Force $buildContext -EA Silent; Write-Host 'Aborted.'; exit 0 }
+        if ($answer -match '^[Nn]') { Write-Host 'Aborted.'; exit 0 }
     }
 
     if ($selectionFile) {
@@ -484,15 +484,13 @@ try {
             Set-Content -Path $selectionFile -Encoding UTF8
     }
 
-    if ($dryRun) { Remove-Item -Recurse -Force $buildContext -EA Silent; exit 0 }
+    if ($dryRun) { exit 0 }
 
     & $runtime build $buildArgs -t $imageRef $buildContext
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "$runtime build failed with exit code $LASTEXITCODE"
         exit $LASTEXITCODE
     }
+} finally {
     Remove-Item -Recurse -Force $buildContext -EA Silent
-} finally 
-{
-    # don't clean up after failure.
 }

@@ -328,7 +328,8 @@ The launchers expose them as two comma-separated lists:
 - `--package-caches` / `-packageCaches` — package repos whose host cache is mounted
   read-only: `nuget`, `npm`, `bun` (`package-caches/<name>/`). Default: the repos
   implied by `--toolchain`, from each toolchain's `config`
-  (`dotnet`->`nuget`, `node`->`npm`). Python has no host cache mount: uv must write
+  (`dotnet`->`nuget`, `node`->`npm`; `bun` is opt-in with `--package-caches bun`, so
+  `node,bun` does not mount a Bun cache unless requested). Python has no host cache mount: uv must write
   its own cache, so the container keeps it in the agent's home (`UV_CACHE_DIR`).
 
 Each enabled toolchain also adds a passwordless `doas` rule to the container, so you (or your

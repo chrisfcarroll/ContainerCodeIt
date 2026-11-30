@@ -8,8 +8,11 @@ _code_it_add_toolchain() {
     prev=${words[CURRENT-1]}
 
     case $prev in
-        (--repo|--code-it) _files -/; return ;;
-        (--url|--branch)   return ;;   # free text
+        (--repo|--save-dir|-s) _files -/; return ;;
+        (--code-it)            _files; return ;;
+        (--runtime|-r)         compadd -- docker container wslc; return ;;
+        (--agent|-a)           compadd -- $(command ls "${0:A:h}/../agents" 2>/dev/null); return ;;
+        (--url|--branch|--image|-i) return ;;   # free text
     esac
 
     compadd -- --url --agent -a --runtime -r --save-dir -s --image -i --repo --code-it --branch --dry-run -d --help -h

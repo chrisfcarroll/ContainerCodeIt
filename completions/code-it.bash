@@ -43,6 +43,31 @@ _code_it_antigravity_modes='default accept-edits auto plan'
 _code_it_antigravity_efforts='low medium high xhigh max'
 _code_it_antigravity_formats='text json stream-json'
 
+_code_it_root=$(cd "${BASH_SOURCE[0]%/*}/.." 2>/dev/null && pwd)
+
+_code_it_defs() {
+    local dir="$1" key="${2:-}" d line
+    for d in "$dir"/*/; do
+        [[ -f "$d/config" ]] || continue
+        basename "$d"
+        if [[ -n "$key" ]]; then
+            line=$(grep -m1 "^$key=" "$d/config" 2>/dev/null || true)
+            line=${line#*=}; line=${line%$'\r'}; line=${line#\'}; line=${line%\'}; line=${line#\"}; line=${line%\"}
+            [[ -n "$line" ]] && printf '%s\n' $line
+        fi
+    done
+}
+
+_code_it_images() {
+    if [[ "$(uname -s)" == Darwin ]] && command -v container >/dev/null 2>&1; then
+        container image ls 2>/dev/null | awk 'NF >= 2 && tolower($1) != "name" { print $1 }'
+    elif command -v docker >/dev/null 2>&1; then
+        docker images --format '{{.Repository}}' 2>/dev/null
+    elif command -v wslc >/dev/null 2>&1; then
+        wslc image list --format json 2>/dev/null | sed -nE 's/.*"Repository"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p'
+    fi
+}
+
 _code_it() {
     local cur prev agent seen_dashdash=0 i
 
@@ -119,17 +144,17 @@ _code_it() {
         --env-file)
             COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
         --image|-i)
-            COMPREPLY=( $(compgen -W "$(docker images --format '{{.Repository}}' 2>/dev/null)" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_images)" -- "$cur") ); return ;;
         --agent-name)
             COMPREPLY=( $(compgen -W "Agent1" -- "$cur") ); return ;;
         --locale|-l)
             COMPREPLY=( $(compgen -W "like-host C.UTF-8" -- "$cur") ); return ;;
         --agent|-a)
-            COMPREPLY=( $(compgen -W "$(ls "${BASH_SOURCE[0]%/*}/../agents" 2>/dev/null)" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_defs "$_code_it_root/agents" AGENT_ALIASES)" -- "$cur") ); return ;;
         --toolchain|-t|--stack)
-            COMPREPLY=( $(compgen -W "dotnet node js-node ts-node bun js-bun ts-bun python uv powershell pwsh rust go clang llvm" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_defs "$_code_it_root/toolchains" TOOLCHAIN_ALIASES)" -- "$cur") ); return ;;
         --package-caches)
-            COMPREPLY=( $(compgen -W "nuget npm bun" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_defs "$_code_it_root/package-caches")" -- "$cur") ); return ;;
         --prompt|-p|--run-arg|--docker-arg)
             # free text: leave it to the user
             return ;;

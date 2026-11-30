@@ -2455,6 +2455,22 @@ Assert "Code-It-Add-Toolchain accepts forwarding options" ($r.code -eq 0)
 Assert-Contains "Code-It-Add-Toolchain forwards -agent" $r.out '-agent claude'
 Assert-Contains "Code-It-Add-Toolchain forwards -image" $r.out '-image my-img'
 
+# Code-It-Build cleans up its temp build context even when the build fails
+$failBuildBin = Join-Path $tmp 'fail-build-bin'
+$null = New-Item -ItemType Directory -Force -Path $failBuildBin
+$failBuildCtxLog = Join-Path $tmp 'fail-build-ctx.txt'
+if ($onWindows) {
+    Set-Content -Path (Join-Path $failBuildBin 'docker.cmd') -Value "@echo off`r`nfor %%a in (%*) do set LAST=%%a`r`necho %LAST%>`"$failBuildCtxLog`"`r`nexit /b 1"
+} else {
+    $fp = Join-Path $failBuildBin 'docker'
+    Set-Content -Path $fp -Value "#!/bin/sh`nfor a in `"`$@`"; do last=`"`$a`"; done`nprintf '%s' `"`$last`" > '$failBuildCtxLog'`nexit 1"
+    chmod +x $fp
+}
+$r = Invoke-Scenario $codeItBuild @('-toolchain', 'node', '-dockerfileDir', $scriptDir, '-runtime', 'docker') "$failBuildBin$([IO.Path]::PathSeparator)$origPath"
+Assert "failed Code-It-Build exits non-zero" ($r.code -ne 0)
+$leakedCtx = (Get-Content $failBuildCtxLog -Raw).Trim()
+Assert "failed Code-It-Build removes its temp build context" ($leakedCtx -and -not (Test-Path -Path $leakedCtx))
+
 # ---------------------------------------------------------------------------
 Remove-Item -Recurse -Force $tmp -EA Silent
 ""

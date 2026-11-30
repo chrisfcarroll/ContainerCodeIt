@@ -541,7 +541,7 @@ function Invoke-Interactive {
     # 5. The container runtime
     Write-Host ""
     $savedRuntime = Get-Default 'default-runtime'
-    $choice = Read-CodeItRuntime $savedRuntime 3>$null
+    $choice = Read-CodeItRuntime $savedRuntime
     if ($choice.ok -and $choice.runtime -ne $savedRuntime) {
         $null = Set-Runtime $(if ($choice.runtime) { $choice.runtime } else { 'none' }) 3>$null
     }

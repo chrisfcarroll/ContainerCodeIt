@@ -538,14 +538,28 @@ assert "code-it --image code-it-alpine-g++ succeeds" "$?"
 [[ "$(PATH="$gpp_docker:$PATH" ci_image_toolchain docker my-custom-cpp:latest)" == "g++" ]]
 assert "ci_image_toolchain accepts '+' in code-it.toolchains label" "$?"
 
-# All bash and zsh completion scripts with --toolchain include every defined toolchain
-for comp in "$script_dir"/completions/code-it*.bash "$script_dir"/completions/_code-it*; do
-    grep -q -- '--toolchain' "$comp" || continue
+# All bash completion scripts with --toolchain dynamically complete every defined toolchain,
+# and zsh completion scripts reference toolchains dynamically as well.
+for pair in "code-it.bash:_code_it" "code-it-build.bash:_code_it_build" \
+            "code-it-defaults.bash:_code_it_defaults" "code-it-first-run.bash:_code_it_first_run"; do
+    comp="${pair%%:*}"; fn="${pair#*:}"
+    got=$(
+        source "$script_dir/completions/$comp"
+        COMP_WORDS=(cmd --toolchain "")
+        COMP_CWORD=2
+        COMPREPLY=()
+        "$fn"
+        printf ' %s ' "${COMPREPLY[@]}"
+    )
     for tc_dir in "$script_dir"/toolchains/*/; do
         tc=$(basename "$tc_dir")
-        grep -qE "(^|[[:space:]\"])${tc//+/\\+}([[:space:]\";]|$)" "$comp"
-        assert "$(basename "$comp") completes toolchain $tc" "$?"
+        [[ "$got" == *" $tc "* ]]; assert "$comp completes toolchain $tc" "$?"
     done
+done
+for comp in "$script_dir"/completions/_code-it*; do
+    grep -q -- '--toolchain' "$comp" || continue
+    grep -q 'TOOLCHAIN_ALIASES' "$comp"
+    assert "$(basename "$comp") discovers toolchains dynamically" "$?"
 done
 
 # --tech is the kept alias of --toolchain
@@ -1340,9 +1354,11 @@ completions_out=$(
     echo "AGY:$(comp ./code-it.sh --agent antigravity-cli -- --mo | tr '\n' ' ')"
     echo "AGYALIAS:$(comp ./code-it.sh --agent agy -- --mo | tr '\n' ' ')"
     echo "OCALIAS:$(comp ./code-it.sh -a oc -- --se | tr '\n' ' ')"
+    echo "AGENTCOMP:$(comp ./code-it.sh --agent '' | tr '\n' ' ')"
     echo "NOAGENT:$(comp ./code-it.sh --no- | tr '\n' ' ')"
 )
 assert_contains "completes launcher options" "$completions_out" "OPTS:--headless"
+assert_contains "completes --agent aliases dynamically" "$completions_out" "agy"
 assert_contains "completes --no-agent and --zsh" "$completions_out" "NOAGENT:--no-agent"
 assert_contains "completes --runtime values" "$completions_out" "RUNTIME:docker container wslc"
 assert_contains "offers nothing for a free-text --prompt" "$completions_out" "FREETEXT:

@@ -3,8 +3,22 @@
 # Install by sourcing it, e.g. from ~/.bashrc:
 #     source /path/to/ContainerCodeIt/completions/code-it-defaults.bash
 
+_code_it_defaults_root=$(cd "${BASH_SOURCE[0]%/*}/.." 2>/dev/null && pwd)
 _code_it_defaults_opts='--agent -a --model --toolchain -t --trust-work-dir --runtime -r --show --refresh-models
     --save-dir -s --dry-run -d --help -h'
+
+_code_it_defaults_defs() {
+    local dir="$1" key="${2:-}" d line
+    for d in "$dir"/*/; do
+        [[ -f "$d/config" ]] || continue
+        basename "$d"
+        if [[ -n "$key" ]]; then
+            line=$(grep -m1 "^$key=" "$d/config" 2>/dev/null || true)
+            line=${line#*=}; line=${line%$'\r'}; line=${line#\'}; line=${line%\'}; line=${line#\"}; line=${line%\"}
+            [[ -n "$line" ]] && printf '%s\n' $line
+        fi
+    done
+}
 
 _code_it_defaults() {
     local cur prev
@@ -15,11 +29,11 @@ _code_it_defaults() {
         --save-dir|-s)
             COMPREPLY=( $(compgen -d -- "$cur") ); return ;;
         --agent|-a)
-            COMPREPLY=( $(compgen -W "$(ls "${BASH_SOURCE[0]%/*}/../agents" 2>/dev/null) none" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_defaults_defs "$_code_it_defaults_root/agents" AGENT_ALIASES) none" -- "$cur") ); return ;;
         --model)
-            COMPREPLY=( $(compgen -W "$(ls "${BASH_SOURCE[0]%/*}/../agents" 2>/dev/null | sed 's/$/=/')" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_defaults_defs "$_code_it_defaults_root/agents" AGENT_ALIASES | sed 's/$/=/')" -- "$cur") ); return ;;
         --toolchain|-t)
-            COMPREPLY=( $(compgen -W "dotnet node js-node ts-node bun js-bun ts-bun python uv powershell pwsh rust go clang llvm none" -- "$cur") ); return ;;
+            COMPREPLY=( $(compgen -W "$(_code_it_defaults_defs "$_code_it_defaults_root/toolchains" TOOLCHAIN_ALIASES) none" -- "$cur") ); return ;;
         --trust-work-dir)
             COMPREPLY=( $(compgen -W "yes no" -- "$cur") ); return ;;
         --runtime|-r)
