@@ -2416,6 +2416,23 @@ Assert-Contains "toolchain-free default image uses code-it-alpine" $r.out 'code-
 Assert "toolchain-free default image does not trigger first-run" (-not $r.out.Contains('STUB-FIRST-RUN') -and -not $r.out.Contains('would run'))
 
 # ---------------------------------------------------------------------------
+"28. Tagged -image references do not get :latest appended"
+Assert "Get-CodeItImageRef appends :latest to untagged image" ((Get-CodeItImageRef 'my-img') -eq 'my-img:latest')
+Assert "Get-CodeItImageRef keeps explicit tag" ((Get-CodeItImageRef 'my-img:v2') -eq 'my-img:v2')
+Assert "Get-CodeItImageRef ignores registry port" ((Get-CodeItImageRef 'localhost:5000/my-img') -eq 'localhost:5000/my-img:latest')
+Assert "Get-CodeItImageRef keeps tag with registry port" ((Get-CodeItImageRef 'localhost:5000/my-img:v2') -eq 'localhost:5000/my-img:v2')
+$r = Invoke-Scenario $codeItBuild @('-toolchain', 'node', '-image', 'my-img:v2', '-dryRun', '-dockerfileDir', $scriptDir) $stubPath
+Assert-Contains "Code-It-Build preserves explicit tag" $r.out '-t my-img:v2 '
+Assert "Code-It-Build does not append :latest to tagged image" (-not $r.out.Contains('my-img:v2:latest'))
+$env:STUB_IMAGES_EXTRA = 'my-img:v2'
+try {
+    $r = Invoke-Scenario $codeIt (@('-image', 'my-img:v2') + $commonArgs) $stubPath
+} finally { $env:STUB_IMAGES_EXTRA = $null }
+Assert "Code-It with tagged -image exits 0" ($r.code -eq 0)
+Assert-Contains "Code-It runs explicit tag" $r.out 'my-img:v2'
+Assert "Code-It does not append :latest to tagged image" (-not $r.out.Contains('my-img:v2:latest'))
+
+# ---------------------------------------------------------------------------
 Remove-Item -Recurse -Force $tmp -EA Silent
 ""
 "Results: $script:pass passed, $script:fail failed"

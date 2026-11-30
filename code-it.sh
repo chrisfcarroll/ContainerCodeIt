@@ -1117,6 +1117,8 @@ for f in ${agent_state_files[@]+"${agent_state_files[@]}"}; do
                 -v \"$agent_save_dir/$f:$container_home/$f\" \\"
 done
 
+image_ref=$(ci_image_ref "$image")
+
 # Print the command
 cat <<EOF
     $runtime run ${tty_args[*]} --rm${container_args_print} \\$agent_env_print
@@ -1127,7 +1129,7 @@ cat <<EOF
                 -e GIT_COMMITTER_NAME="$git_author_name" \\
                 -e GIT_COMMITTER_EMAIL="$git_author_email" \\
                 -v "$work_dir_to_mount:$container_work_dir" \\$agent_mounts_print$cache_mounts_print$extra_run_args_print
-                ${image}:latest$agent_cmd_print
+                ${image_ref}$agent_cmd_print
 EOF
 
 if [[ "$dry_run" == true ]]; then
@@ -1148,7 +1150,7 @@ run_rc=0
             "${agent_mounts[@]+"${agent_mounts[@]}"}" \
             "${cache_mounts[@]+"${cache_mounts[@]}"}" \
             ${run_extra_args[@]+"${run_extra_args[@]}"} \
-    "${image}:latest" ${agent_cmd[@]+"${agent_cmd[@]}"} || run_rc=$?
+    "$image_ref" ${agent_cmd[@]+"${agent_cmd[@]}"} || run_rc=$?
 
 # Remember the image used, so later runs can take their toolchains from it.
 ci_history_record "$history_file" "$image"

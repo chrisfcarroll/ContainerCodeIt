@@ -934,6 +934,8 @@ $agentCmdPrint = ($agentCmd | ForEach-Object {
 }) -join ' '
 if ($agentCmdPrint) { $agentCmdPrint = " $agentCmdPrint" }
 
+$imageRef = Get-CodeItImageRef $image
+
 @"
     $runtime run $ttyArgs --rm $containerArgs$agentEnvPrint `
                 -e CODE_IT_WORK_DIR=`"$containerWorkDir`" `
@@ -943,7 +945,7 @@ if ($agentCmdPrint) { $agentCmdPrint = " $agentCmdPrint" }
                 -e GIT_COMMITTER_NAME=`"$gitAuthorName`" `
                 -e GIT_COMMITTER_EMAIL=`"$gitAuthorEmail`" `
                 -v `"$WorkDirToMount`:$containerWorkDir`"$agentMountPrint$cacheMountPrint$extraRunArgsPrint
-            $image`:latest$agentCmdPrint
+            $imageRef$agentCmdPrint
 "@
 
 if ($dryRun) {
@@ -970,7 +972,7 @@ try {
                 $agentMountArgs `
                 $cacheMountArgs `
                 $runExtraArgsNative `
-        $image`:latest $agentCmdNative
+        $imageRef $agentCmdNative
     if ($LASTEXITCODE -ne 0) { $runRc = $LASTEXITCODE }
 } finally {
     # Free this run's exclusive slot, even on Ctrl-C

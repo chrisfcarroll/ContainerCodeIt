@@ -170,22 +170,22 @@ Section "Image"
 $imageOk = $false
 if ($runtimeOk) {
     if (-not $image) { $image = Get-CodeItDefaultImage $runtime (Join-Path $saveDir 'image-history') }
-    $image = "$image" -replace ':latest$', ''
+    $imageRef = if ($image) { Get-CodeItImageRef $image } else { '' }
     # Code-It-Build needs the toolchains: take them from the image's label or name
-    $imageChains = if ($image) { Get-CodeItImageToolchain $runtime "${image}:latest" } else { '' }
+    $imageChains = if ($imageRef) { Get-CodeItImageToolchain $runtime $imageRef } else { '' }
     if (-not $imageChains) { $imageChains = '<toolchains>' }
     $rebuildCmd = "$(Join-Path $PSScriptRoot 'Code-It-Build.ps1') -toolchain $imageChains -image $image"
     if (-not $image) {
         Problem "there is no code-it image"
         Detail "fix: $(Join-Path $PSScriptRoot 'Code-It-FirstRun.ps1')"
-    } elseif (-not (Test-CodeItImageExists $runtime "${image}:latest")) {
+    } elseif (-not (Test-CodeItImageExists $runtime $imageRef)) {
         Problem "image $image does not exist"
         Detail "fix: $rebuildCmd"
     } else {
         Ok "image $image exists"
         $imageOk = $true
         # tmux in the container must accept OSC 52 from the agent and pass it on.
-        $tmuxConf = (& $runtime run --rm --entrypoint cat "${image}:latest" "$containerHome/.tmux.conf" 2>$null) -join "`n"
+        $tmuxConf = (& $runtime run --rm --entrypoint cat $imageRef "$containerHome/.tmux.conf" 2>$null) -join "`n"
         if (-not $tmuxConf) {
             Unknown "could not read ~/.tmux.conf from $image"
         } elseif ($tmuxConf -match '(?m)^\s*set(-option)?\s+(-[a-z]+\s+)*set-clipboard\s+on') {
@@ -440,8 +440,8 @@ if ($runLive) {
         $b64 = ConvertTo-Base64 $marker
         # The same path as the agent: an application in tmux, in the container.
         $inner = 'tmux -u new-session "printf ''\033]52;c;' + $b64 + '\007''; sleep 1"'
-        Say "  running: $runtime run --rm -it --entrypoint /bin/sh ${image}:latest -c '<tmux, printf OSC 52>'"
-        $runArgs = @('run', '--rm', '-it', '--entrypoint', '/bin/sh', "${image}:latest", '-c', $inner)
+        Say "  running: $runtime run --rm -it --entrypoint /bin/sh $imageRef -c '<tmux, printf OSC 52>'"
+        $runArgs = @('run', '--rm', '-it', '--entrypoint', '/bin/sh', $imageRef, '-c', $inner)
         if ($ttyPath) { & $runtime @runArgs 2>&1 | Add-Content -Path $ttyPath }
         else { & $runtime @runArgs }
         if (Wait-Clip $marker) {

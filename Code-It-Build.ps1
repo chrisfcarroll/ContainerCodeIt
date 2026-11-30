@@ -461,8 +461,9 @@ try {
     # "none" reads better than an empty slot when nothing is selected
     $toolchainsLabel = if ($enabledToolchain.Count) { $enabledToolchain -join ',' } else { 'none' }
     $cachesLabel = if ($enabledPackageCaches.Count) { $enabledPackageCaches -join ',' } else { 'none' }
+    $imageRef = Get-CodeItImageRef $image
     "    Building with toolchains $toolchainsLabel; package repos $cachesLabel; agents $($enabledAgents -join ','); locale $containerLocale"
-    "    $runtime build $($buildArgs -join ' ') -t $image`:latest $buildContext"
+    "    $runtime build $($buildArgs -join ' ') -t $imageRef $buildContext"
 
     if ($interactive -and -not $yes) {
         $answer = Read-Host 'Build now? [Y/n]'
@@ -476,7 +477,7 @@ try {
 
     if ($dryRun) { Remove-Item -Recurse -Force $buildContext -EA Silent; exit 0 }
 
-    & $runtime build $buildArgs -t "$image`:latest" $buildContext
+    & $runtime build $buildArgs -t $imageRef $buildContext
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "$runtime build failed with exit code $LASTEXITCODE"
         exit $LASTEXITCODE

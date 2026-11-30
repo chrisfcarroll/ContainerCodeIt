@@ -550,7 +550,8 @@ caches_label=${enabled_package_caches// /,}
 echo "    Building with toolchains $toolchains_label; package repos $caches_label; agents ${enabled_agents// /,}; locale $container_locale"
 
 # Print the command
-echo "    $runtime build ${build_args[*]} -t ${image}:latest $build_context"
+image_ref=$(ci_image_ref "$image")
+echo "    $runtime build ${build_args[*]} -t $image_ref $build_context"
 
 if [[ "$interactive" == true && "$yes" != true ]]; then
     printf 'Build now? [Y/n]: ' >&2
@@ -566,4 +567,4 @@ if [[ "$dry_run" == true ]]; then
     exit 0
 fi
 
-"$runtime" build "${build_args[@]}" -t "${image}:latest" "$build_context"
+"$runtime" build "${build_args[@]}" -t "$image_ref" "$build_context"

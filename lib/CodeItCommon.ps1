@@ -154,6 +154,14 @@ function CodeIt-ImageName([string[]]$toolchain) {
     return 'code-it-alpine'
 }
 
+# Get-CodeItImageRef IMAGE: IMAGE with :latest appended only when it has no tag
+# already (ignoring a port ':' before the last '/').
+function Get-CodeItImageRef([string]$image) {
+    $last = ($image -split '/')[-1]
+    if ($last.Contains(':')) { return $image }
+    return "${image}:latest"
+}
+
 # Test-CodeItToolchainInclude IMAGE_CHAINS_COMMA REQUESTED: true if every requested
 # toolchain is present in the image's chain list.
 function Test-CodeItToolchainInclude([string]$imageChains, [string[]]$requested) {

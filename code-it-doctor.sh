@@ -160,22 +160,23 @@ if [[ "$runtime_ok" == true ]]; then
     if [[ -z "$image" ]]; then
         image=$(ci_choose_default_image "$runtime" "$save_dir/image-history") || image=""
     fi
-    image="${image%:latest}"
+    image_ref=""
+    [[ -n "$image" ]] && image_ref=$(ci_image_ref "$image")
     # code-it-build needs the toolchains: take them from the image's label or name
     image_chains=""
-    [[ -n "$image" ]] && image_chains=$(ci_image_toolchain "$runtime" "$image:latest")
+    [[ -n "$image_ref" ]] && image_chains=$(ci_image_toolchain "$runtime" "$image_ref")
     rebuild_cmd="$script_dir/code-it-build.sh --toolchain ${image_chains:-<toolchains>} --image $image"
     if [[ -z "$image" ]]; then
         problem "there is no code-it image"
         detail "fix: $script_dir/code-it-first-run.sh"
-    elif ! ci_image_exists "$runtime" "$image:latest"; then
+    elif ! ci_image_exists "$runtime" "$image_ref"; then
         problem "image $image does not exist"
         detail "fix: $rebuild_cmd"
     else
         ok "image $image exists"
         image_ok=true
         # tmux in the container must accept OSC 52 from the agent and pass it on.
-        tmux_conf=$("$runtime" run --rm --entrypoint cat "$image:latest" "$container_home/.tmux.conf" 2>/dev/null || true)
+        tmux_conf=$("$runtime" run --rm --entrypoint cat "$image_ref" "$container_home/.tmux.conf" 2>/dev/null || true)
         if [[ -z "$tmux_conf" ]]; then
             unknown "could not read ~/.tmux.conf from $image"
         elif printf '%s\n' "$tmux_conf" | grep -Eq '^[[:space:]]*set(-option)?[[:space:]]+(-[a-z]+[[:space:]]+)*set-clipboard[[:space:]]+on'; then
@@ -440,8 +441,8 @@ if [[ "$run_live" == true ]]; then
         b64=$(printf '%s' "$marker" | base64 | tr -d '\n')
         # The same path as the agent: an application in tmux, in the container.
         inner=$(printf 'tmux -u new-session "printf %s; sleep 1"' "'\\033]52;c;$b64\\007'")
-        say "  running: $runtime run --rm -it --entrypoint /bin/sh $image:latest -c '<tmux, printf OSC 52>'"
-        "$runtime" run --rm -it --entrypoint /bin/sh "$image:latest" -c "$inner" \
+        say "  running: $runtime run --rm -it --entrypoint /bin/sh $image_ref -c '<tmux, printf OSC 52>'"
+        "$runtime" run --rm -it --entrypoint /bin/sh "$image_ref" -c "$inner" \
             < "$tty_path" >> "$tty_path" 2>&1 || true
         if clip_wait_for "$marker"; then
             ok "round trip: OSC 52 from tmux in the container reached the clipboard"

@@ -2324,6 +2324,20 @@ assert_contains "toolchain-free default image uses code-it-alpine" "$out" "code-
 [[ "$out" != *STUB-FIRST-RUN* && "$out" != *"would run"* ]]; assert "toolchain-free default image does not trigger first-run" "$?"
 
 # ---------------------------------------------------------------------------
+echo "28. Tagged --image references do not get :latest appended"
+[[ "$(ci_image_ref "my-img")" == "my-img:latest" ]]; assert "ci_image_ref appends :latest to untagged image" "$?"
+[[ "$(ci_image_ref "my-img:v2")" == "my-img:v2" ]]; assert "ci_image_ref keeps explicit tag" "$?"
+[[ "$(ci_image_ref "localhost:5000/my-img")" == "localhost:5000/my-img:latest" ]]; assert "ci_image_ref ignores registry port" "$?"
+[[ "$(ci_image_ref "localhost:5000/my-img:v2")" == "localhost:5000/my-img:v2" ]]; assert "ci_image_ref keeps tag with registry port" "$?"
+out=$(PATH="$stub_docker:$PATH" "$build_it" --toolchain node --image my-img:v2 --dry-run --dockerfile-dir "$script_dir" 2>&1)
+assert_contains "code-it-build preserves explicit tag" "$out" "-t my-img:v2 "
+[[ "$out" != *my-img:v2:latest* ]]; assert "code-it-build does not append :latest to tagged image" "$?"
+out=$(STUB_IMAGES_EXTRA="my-img:v2" PATH="$stub_docker:$PATH" "$code_it" --image my-img:v2 "${common_args[@]}" 2>&1)
+assert "code-it with tagged --image exits 0" "$?"
+assert_contains "code-it runs explicit tag" "$out" "my-img:v2"
+[[ "$out" != *my-img:v2:latest* ]]; assert "code-it does not append :latest to tagged image" "$?"
+
+# ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"
 [[ "$fail" == "0" ]] || exit 1

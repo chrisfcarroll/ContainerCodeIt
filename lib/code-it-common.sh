@@ -192,6 +192,13 @@ ci_default_image_name() {
     if [[ -n "$slug" ]]; then printf 'code-it-alpine-%s' "$slug"; else printf 'code-it-alpine'; fi
 }
 
+# ci_image_ref IMAGE: IMAGE with :latest appended only when it has no tag already
+# (ignoring a port ':' before the last '/').
+ci_image_ref() {
+    local last="${1##*/}"
+    if [[ "$last" == *:* ]]; then printf '%s' "$1"; else printf '%s:latest' "$1"; fi
+}
+
 # ci_toolchain_include IMAGE_CHAINS_COMMA REQUESTED_SPACE: true if every requested
 # toolchain is present in the image's comma-separated chain list.
 ci_toolchain_include() {
