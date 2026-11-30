@@ -57,14 +57,14 @@ dry_run=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --save-dir|-s)      save_dir="$2"; shift 2 ;;
-        --work-dir|-w)      work_dir="$2"; shift 2 ;;
-        --toolchain|-t)   toolchain_arg="$2"; shift 2 ;;
-        --agents|-a)        agents_arg="$2"; shift 2 ;;
-        --image|-i)         image="$2"; shift 2 ;;
-        --dockerfile-dir)   dockerfile_dir="$2"; shift 2 ;;
-        --runtime|-r)       runtime="$2"; shift 2 ;;
-        --code-it-build)    code_it_build="$2"; shift 2 ;;
+        --save-dir|-s)      ci_need_arg "$1" $#; save_dir="$2"; shift 2 ;;
+        --work-dir|-w)      ci_need_arg "$1" $#; work_dir="$2"; shift 2 ;;
+        --toolchain|-t)     ci_need_arg "$1" $#; toolchain_arg="$2"; shift 2 ;;
+        --agents|-a)        ci_need_arg "$1" $#; agents_arg="$2"; shift 2 ;;
+        --image|-i)         ci_need_arg "$1" $#; image="$2"; shift 2 ;;
+        --dockerfile-dir)   ci_need_arg "$1" $#; dockerfile_dir="$2"; shift 2 ;;
+        --runtime|-r)       ci_need_arg "$1" $#; runtime="$2"; shift 2 ;;
+        --code-it-build)    ci_need_arg "$1" $#; code_it_build="$2"; shift 2 ;;
         --yes|-y)           yes=true; shift ;;
         --dry-run|-d)       dry_run=true; shift ;;
         --help|-h)

@@ -57,15 +57,15 @@ problem_text=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --runtime|-r)  runtime="$2"; shift 2 ;;
-        --image|-i)    image="$2"; shift 2 ;;
-        --save-dir|-s) save_dir="$2"; shift 2 ;;
+        --runtime|-r)  ci_need_arg "$1" $#; runtime="$2"; shift 2 ;;
+        --image|-i)    ci_need_arg "$1" $#; image="$2"; shift 2 ;;
+        --save-dir|-s) ci_need_arg "$1" $#; save_dir="$2"; shift 2 ;;
         --no-live-test) live_test=false; shift ;;
         --yes|-y)      assume_yes=true; shift ;;
         --fix)         fix=true; shift ;;
-        --repo)        repo="$2"; shift 2 ;;
-        --code-it)     code_it="$2"; shift 2 ;;
-        --branch)      branch="$2"; shift 2 ;;
+        --repo)        ci_need_arg "$1" $#; repo="$2"; shift 2 ;;
+        --code-it)     ci_need_arg "$1" $#; code_it="$2"; shift 2 ;;
+        --branch)      ci_need_arg "$1" $#; branch="$2"; shift 2 ;;
         --dry-run|-d)  dry_run=true; shift ;;
         --help|-h)
             sed -n '2,/^$/{ s/^# \{0,1\}//; p; }' "$0"

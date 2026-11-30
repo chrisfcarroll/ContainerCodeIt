@@ -38,18 +38,22 @@ dry_run=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --url)
+            ci_need_arg "$1" $#
             url="$2"
             shift 2
             ;;
         --repo)
+            ci_need_arg "$1" $#
             repo="$2"
             shift 2
             ;;
         --code-it)
+            ci_need_arg "$1" $#
             code_it="$2"
             shift 2
             ;;
         --branch)
+            ci_need_arg "$1" $#
             branch="$2"
             shift 2
             ;;

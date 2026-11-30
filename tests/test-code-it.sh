@@ -2338,6 +2338,17 @@ assert_contains "code-it runs explicit tag" "$out" "my-img:v2"
 [[ "$out" != *my-img:v2:latest* ]]; assert "code-it does not append :latest to tagged image" "$?"
 
 # ---------------------------------------------------------------------------
+echo "29. Missing option values report a readable error instead of unbound variable"
+for pair in "code-it.sh:--agent" "code-it-build.sh:--toolchain" "code-it-first-run.sh:--save-dir" \
+            "code-it-defaults.sh:--model" "code-it-doctor.sh:--image" \
+            "code-it-add-agent.sh:--url" "code-it-add-toolchain.sh:--branch"; do
+    s="${pair%%:*}"; opt="${pair#*:}"
+    out=$("$script_dir/$s" "$opt" 2>&1); rc=$?
+    [[ "$rc" -ne 0 && "$out" == *"Option $opt needs a value."* && "$out" != *"unbound variable"* ]]
+    assert "$s $opt without a value fails cleanly" "$?"
+done
+
+# ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"
 [[ "$fail" == "0" ]] || exit 1

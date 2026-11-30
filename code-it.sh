@@ -317,6 +317,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --agent|-a)
+            ci_need_arg "$1" $#
             code_agent="$2"
             agent_explicit=true
             shift 2
@@ -330,14 +331,17 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --work-dir|-w)
+            ci_need_arg "$1" $#
             work_dir_to_mount="$2"
             shift 2
             ;;
         --save-dir|-s)
+            ci_need_arg "$1" $#
             save_dir="$2"
             shift 2
             ;;
         --image|-i)
+            ci_need_arg "$1" $#
             image="$2"
             image_explicit=true
             shift 2
@@ -347,14 +351,17 @@ while [[ $# -gt 0 ]]; do
             exit 1
             ;;
         --runtime|-r)
+            ci_need_arg "$1" $#
             runtime="$2"
             shift 2
             ;;
         --locale|-l)
+            ci_need_arg "$1" $#
             locale="$2"
             shift 2
             ;;
         --agent-name)
+            ci_need_arg "$1" $#
             agent_name="$2"
             shift 2
             ;;
@@ -367,11 +374,13 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --toolchain|--tech|--stack|-t)
+            ci_need_arg "$1" $#
             toolchain="$2"
             toolchain_explicit=true
             shift 2
             ;;
         --package-caches)
+            ci_need_arg "$1" $#
             package_caches="$2"
             package_caches_explicit=true
             shift 2
@@ -382,6 +391,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --env|-e)
+            ci_need_arg "$1" $#
             if ! ci_valid_env_spec "$2"; then
                 echo "Warning: --env needs NAME or NAME=VALUE, not '$2'." >&2
                 exit 1
@@ -390,6 +400,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --env-file)
+            ci_need_arg "$1" $#
             if [[ ! -f "$2" ]]; then
                 echo "Warning: --env-file not found: $2" >&2
                 exit 1
@@ -398,10 +409,12 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --run-arg|--docker-arg)
+            ci_need_arg "$1" $#
             cli_run_args+=("$2")
             shift 2
             ;;
         --prompt|-p)
+            ci_need_arg "$1" $#
             prompt="$2"
             prompt_set=true
             shift 2

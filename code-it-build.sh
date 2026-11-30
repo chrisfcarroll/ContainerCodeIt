@@ -93,10 +93,12 @@ show_help() { sed -n '2,/^$/{ s/^# \{0,1\}//; p; }' "$0"; }
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --toolchain|--tech|--stack|-t)
+            ci_need_arg "$1" $#
             toolchain="$2"
             shift 2
             ;;
         --package-caches)
+            ci_need_arg "$1" $#
             package_caches="$2"
             package_caches_set=true
             shift 2
@@ -107,6 +109,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --agent|--agents|-a)
+            ci_need_arg "$1" $#
             agents_raw="$2"
             shift 2
             ;;
@@ -127,22 +130,27 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --locale|-l)
+            ci_need_arg "$1" $#
             locale="$2"
             shift 2
             ;;
         --image|-i)
+            ci_need_arg "$1" $#
             image="$2"
             shift 2
             ;;
         --dockerfile-dir)
+            ci_need_arg "$1" $#
             dockerfile_dir="$2"
             shift 2
             ;;
         --runtime|-r)
+            ci_need_arg "$1" $#
             runtime="$2"
             shift 2
             ;;
         --save-dir|-s)
+            ci_need_arg "$1" $#
             save_dir="$2"
             shift 2
             ;;
@@ -159,6 +167,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --selection-file)
+            ci_need_arg "$1" $#
             selection_file="$2"
             shift 2
             ;;

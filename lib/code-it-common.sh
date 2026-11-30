@@ -54,6 +54,15 @@ ci_comma_list_add() {
     esac
 }
 
+# ci_need_arg OPT ARGC: exit 1 with a readable message if OPT has no following value
+# (avoids bash's set -u "$2: unbound variable" while still allowing an explicit "").
+ci_need_arg() {
+    if (( $2 < 2 )); then
+        echo "Option $1 needs a value." >&2
+        exit 1
+    fi
+}
+
 # ci_list_definitions DIR: print one definition name per line (DIR/<name>/config)
 ci_list_definitions() {
     local d

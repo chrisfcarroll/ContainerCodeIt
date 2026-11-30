@@ -84,14 +84,14 @@ show_help() { sed -n '2,/^$/{ s/^# \{0,1\}//; p; }' "$0"; }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --agent|-a)       agent_arg="$2"; shift 2 ;;
-        --model)          model_args+=("$2"); shift 2 ;;
-        --toolchain|-t)   toolchain_arg="$2"; toolchain_set=true; shift 2 ;;
-        --trust-work-dir) trust_arg="$2"; shift 2 ;;
-        --runtime|-r)     runtime_arg="$2"; shift 2 ;;
+        --agent|-a)       ci_need_arg "$1" $#; agent_arg="$2"; shift 2 ;;
+        --model)          ci_need_arg "$1" $#; model_args+=("$2"); shift 2 ;;
+        --toolchain|-t)   ci_need_arg "$1" $#; toolchain_arg="$2"; toolchain_set=true; shift 2 ;;
+        --trust-work-dir) ci_need_arg "$1" $#; trust_arg="$2"; shift 2 ;;
+        --runtime|-r)     ci_need_arg "$1" $#; runtime_arg="$2"; shift 2 ;;
         --show)           show=true; shift ;;
         --refresh-models) refresh=true; shift ;;
-        --save-dir|-s)    save_dir="$2"; shift 2 ;;
+        --save-dir|-s)    ci_need_arg "$1" $#; save_dir="$2"; shift 2 ;;
         --dry-run|-d)     dry_run=true; shift ;;
         --help|-h)        show_help; exit 0 ;;
         -*)
