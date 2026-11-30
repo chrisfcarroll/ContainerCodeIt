@@ -1325,8 +1325,6 @@ out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --opencode "${common_args[
 [[ "$?" != "0" ]]; assert "--no-agent with --opencode fails" "$?"
 out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --agent codex "${common_args[@]}" 2>&1)
 [[ "$?" != "0" ]]; assert "--no-agent with --agent fails" "$?"
-out=$(PATH="$stub_docker:$PATH" "$code_it" --claude --opencode "${common_args[@]}" 2>&1)
-[[ "$?" != "0" ]]; assert "--claude with --opencode fails" "$?"
 
 # ---------------------------------------------------------------------------
 echo "14. Bash tab completion"
@@ -2349,7 +2347,17 @@ echo "28. Tagged --image references do not get :latest appended"
 out=$(PATH="$stub_docker:$PATH" "$build_it" --toolchain node --image my-img:v2 --dry-run --dockerfile-dir "$script_dir" 2>&1)
 assert_contains "code-it-build preserves explicit tag" "$out" "-t my-img:v2 "
 [[ "$out" != *my-img:v2:latest* ]]; assert "code-it-build does not append :latest to tagged image" "$?"
-out=$(STUB_IMAGES_EXTRA="my-img:v2" PATH="$stub_docker:$PATH" "$code_it" --image my-img:v2 "${common_args[@]}" 2>&1)
+stub_tagged="$tmp/stub-tagged"; mkdir -p "$stub_tagged"
+cat > "$stub_tagged/docker" <<'EOF'
+#!/bin/sh
+case "$1" in
+    images) echo "my-img:v2" ;;
+    image)  exit 0 ;;
+    *)      echo "stub docker: $*" ;;
+esac
+EOF
+chmod +x "$stub_tagged/docker"
+out=$(PATH="$stub_tagged:$PATH" "$code_it" --image my-img:v2 "${common_args[@]}" 2>&1)
 assert "code-it with tagged --image exits 0" "$?"
 assert_contains "code-it runs explicit tag" "$out" "my-img:v2"
 [[ "$out" != *my-img:v2:latest* ]]; assert "code-it does not append :latest to tagged image" "$?"

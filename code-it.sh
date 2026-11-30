@@ -261,8 +261,6 @@ nuget_config_global_packages_folder() {
 # Defaults
 code_agent="opencode"
 agent_explicit=false
-claude_flag=false
-opencode_flag=false
 no_agent=false
 work_dir_to_mount="."
 save_dir="$HOME/.config/code-it"
@@ -303,13 +301,11 @@ while [[ $# -gt 0 ]]; do
         --claude|-c)
             code_agent="claude"
             agent_explicit=true
-            claude_flag=true
             shift
             ;;
         --opencode|-o)
             code_agent="opencode"
             agent_explicit=true
-            opencode_flag=true
             shift
             ;;
         --no-agent|--zsh)
@@ -457,12 +453,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-
-# Reject conflicting agent selections
-if [[ "$claude_flag" == true && "$opencode_flag" == true ]]; then
-    echo "Warning: Specify only one of --claude or --opencode." >&2
-    exit 1
-fi
 
 # --no-agent runs a plain zsh: a prompt, --headless, or an agent selection is an error
 if [[ "$no_agent" == true ]]; then

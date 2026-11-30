@@ -1,4 +1,4 @@
-﻿# Tests for XS/Code-It.ps1.
+# Tests for XS/Code-It.ps1.
 #
 # No container runtime is required: the tests put stub `docker` and `container`
 # executables on the PATH, and assert on the arguments the stubs receive. Each
@@ -290,7 +290,7 @@ $agySnippet = Get-Content (Join-Path $snippets 'antigravity-cli.dockerfile') -Ra
 # The same pinned release and checksums as the full version's installer
 $fullAgy = Get-Content (Join-Path (Split-Path (Split-Path $codeIt -Parent) -Parent) 'agents/antigravity-cli/install.dockerfile') -Raw
 foreach ($m in [regex]::Matches($fullAgy, '(https://storage\.googleapis\.com/[^"]+|sha=[0-9a-f]{128})')) {
-    Assert "the agy snippet pins the full version's $($m.Value.Substring(0, 12))…" $agySnippet.Contains($m.Value)
+    Assert "the agy snippet pins the full version's $($m.Value.Substring(0, 12))..." $agySnippet.Contains($m.Value)
 }
 Assert "the agy snippet verifies its download" $agySnippet.Contains('sha512sum -c -')
 Assert "the agy snippet installs agy onto the XS PATH" $agySnippet.Contains('mv /tmp/antigravity ~/.local/bin/agy')

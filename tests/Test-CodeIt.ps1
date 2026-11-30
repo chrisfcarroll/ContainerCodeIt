@@ -2424,10 +2424,16 @@ Assert "Get-CodeItImageRef keeps tag with registry port" ((Get-CodeItImageRef 'l
 $r = Invoke-Scenario $codeItBuild @('-toolchain', 'node', '-image', 'my-img:v2', '-dryRun', '-dockerfileDir', $scriptDir) $stubPath
 Assert-Contains "Code-It-Build preserves explicit tag" $r.out '-t my-img:v2 '
 Assert "Code-It-Build does not append :latest to tagged image" (-not $r.out.Contains('my-img:v2:latest'))
-$env:STUB_IMAGES_EXTRA = 'my-img:v2'
-try {
-    $r = Invoke-Scenario $codeIt (@('-image', 'my-img:v2') + $commonArgs) $stubPath
-} finally { $env:STUB_IMAGES_EXTRA = $null }
+$stubTagged = Join-Path $tmp 'stub-tagged'
+$null = New-Item -ItemType Directory -Force -Path $stubTagged
+if ($onWindows) {
+    Set-Content -Path (Join-Path $stubTagged 'docker.cmd') -Value "@echo off`r`nif `"%~1`"==`"images`" echo my-img:v2& goto :eof`r`nif `"%~1`"==`"image`" goto :eof"
+} else {
+    $tp = Join-Path $stubTagged 'docker'
+    Set-Content -Path $tp -Value "#!/bin/sh`ncase `"`$1`" in images) echo my-img:v2;; image) exit 0;; esac"
+    chmod +x $tp
+}
+$r = Invoke-Scenario $codeIt (@('-image', 'my-img:v2') + $commonArgs) "$stubTagged$([IO.Path]::PathSeparator)$origPath"
 Assert "Code-It with tagged -image exits 0" ($r.code -eq 0)
 Assert-Contains "Code-It runs explicit tag" $r.out 'my-img:v2'
 Assert "Code-It does not append :latest to tagged image" (-not $r.out.Contains('my-img:v2:latest'))
