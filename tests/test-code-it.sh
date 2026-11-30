@@ -1305,6 +1305,14 @@ out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent "explain this repo" "${com
 [[ "$?" != "0" ]]; assert "--no-agent with a prompt fails" "$?"
 out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --headless "${common_args[@]}" 2>&1)
 [[ "$?" != "0" ]]; assert "--no-agent with --headless fails" "$?"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --claude "${common_args[@]}" 2>&1)
+[[ "$?" != "0" ]]; assert "--no-agent with --claude fails" "$?"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --opencode "${common_args[@]}" 2>&1)
+[[ "$?" != "0" ]]; assert "--no-agent with --opencode fails" "$?"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --agent codex "${common_args[@]}" 2>&1)
+[[ "$?" != "0" ]]; assert "--no-agent with --agent fails" "$?"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --claude --opencode "${common_args[@]}" 2>&1)
+[[ "$?" != "0" ]]; assert "--claude with --opencode fails" "$?"
 
 # ---------------------------------------------------------------------------
 echo "14. Bash tab completion"
