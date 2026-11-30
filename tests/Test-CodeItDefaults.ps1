@@ -453,6 +453,23 @@ Assert "multiple detected toolchains: node marked *" ($r.out -match '\d+\) node 
 Assert "multiple detected toolchains: bun marked *" ($r.out -match '\d+\) bun \*')
 
 # ---------------------------------------------------------------------------
+"14. Saved default toolchain is not overwritten by image label inspection"
+$dtSave = Join-Path $tmp 'dt-keep'
+$null = New-Item -ItemType Directory -Force -Path $dtSave
+Set-Content -Path (Join-Path $dtSave 'defaults') -Value 'default-toolchain=node'
+$dtStub = Join-Path $tmp 'dt-stub'
+$null = New-Item -ItemType Directory -Force -Path $dtStub
+if ($env:OS -eq 'Windows_NT') {
+    Set-Content -Path (Join-Path $dtStub 'docker.cmd') -Value "@echo off`r`nif `"%~1`"==`"images`" echo code-it-alpine-node:latest& goto :eof`r`nif `"%~1`"==`"image`" echo dotnet& goto :eof"
+} else {
+    $dp = Join-Path $dtStub 'docker'
+    Set-Content -Path $dp -Value "#!/bin/sh`ncase `"`$1`" in images) echo code-it-alpine-node:latest;; image) echo dotnet;; esac"
+    chmod +x $dp
+}
+$r = Invoke-Scenario "& '$codeIt' -dryRun -WorkDirToMount '$scriptDir' -saveDir '$dtSave'" "$dtStub$sep$origPath"
+Assert-Contains "saved default toolchain stays node and warns on label mismatch" $r.out "looks built for toolchains 'dotnet' but -toolchain is 'node'"
+
+# ---------------------------------------------------------------------------
 ""
 "Results: $script:pass passed, $script:fail failed"
 if ($script:fail -gt 0) { exit 1 }

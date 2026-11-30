@@ -534,7 +534,7 @@ if (-not $PSBoundParameters.ContainsKey('toolchain') -and -not $PSBoundParameter
     }
     $image = $defaultImage
     "    Using $defaultLabel`: $image"
-} elseif (-not $PSBoundParameters.ContainsKey('toolchain')) {
+} elseif (-not $PSBoundParameters.ContainsKey('toolchain') -and -not $toolchainFromDefaults) {
     # -image without -toolchain: the image's own toolchains (its label, else its name)
     # decide the package caches.
     $enabledToolchain = Select-CodeItKnownToolchain (Get-CodeItImageToolchain $runtime $image) $toolchainsDir
