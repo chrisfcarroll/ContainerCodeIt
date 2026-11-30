@@ -165,9 +165,9 @@
     Runs the code-it-alpine-python image, built by Code-It-Build.ps1 -toolchain python.
 
 .EXAMPLE
-    .\Code-It.ps1 -runArg -p -runArg 8000:3000
+    .\Code-It.ps1 -runArgs '-p','8000:3000'
     Maps host port 8000 to the container's port 3000. No port is mapped by default;
-    -runArg is how ports are mapped now.
+    -runArgs is how ports are mapped now.
 
 .EXAMPLE
     .\Code-It.ps1 -c "explain this repo"

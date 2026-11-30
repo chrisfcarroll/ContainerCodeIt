@@ -62,8 +62,15 @@ https://models.dev/api.json
 param (
     [string]$Page     = "",
     [string]$Provider = "opencode",
-    [string]$ApiUrl   = "https://models.dev/api.json"
+    [string]$ApiUrl   = "https://models.dev/api.json",
+    [Alias('h')]
+    [switch]$help     = $false
 )
+
+if ($help) {
+    Get-Help $PSCommandPath -Full
+    exit 0
+}
 
 $ErrorActionPreference = 'Stop'
 

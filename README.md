@@ -208,7 +208,7 @@ wrong binary. Images that predate the binaries label get a warning instead.
 The included Dockerfile is based on Alpine 3.23, which uses musl, and the architecture (amd64 or aarch64)
 of your host machine.
 
-### code-it-defaults options
+## code-it-defaults options
 
 `code-it-defaults.sh` and `Code-It-Defaults.ps1` save your usual choices in
 `<save dir>/defaults` (default `~/.config/code-it/defaults`), and each agent's default
@@ -247,7 +247,7 @@ scripted); a blank answer keeps the current value. With any of `--agent`, `--mod
 `code-it` uses the saved defaults only when its own options do not say:
 `--agent`/`-c`/`-o` beats the saved agent, and `--toolchain` and `--image` beat the
 saved toolchain — which in turn beats the remembered-image heuristic of
-[Specs 09/10](specs/10-default-first-run-or-existing-image.md) — and
+[Specs 09/10](Specs/10-default-first-run-or-existing-image.md) — and
 `--no-trust-work-dir` / `-trustWorkDir:$false` beats a saved `trust-work-dir=yes`, and
 `--runtime` beats the saved runtime, which `code-it-build` and `code-it-doctor` use too. When it launches the
 saved agent it says so (`Using saved default agent: …`), because the agent brings its
@@ -412,6 +412,7 @@ Each agent is a directory, `agents/<name>/`, so adding one needs no script chang
   | `AGENT_SAVE_SUBDIR` | Optional subdirectory of the save dir for its state, when it would clash with another agent's |
   | `AGENT_MODEL_FILE` | Optional `path:key`: the JSON file, under the agent's save dir, whose top-level `key` holds its default model; how `code-it-defaults` sets the model. Claude: `.claude/settings.json:model`; opencode: `.config/opencode/opencode.json:model`; Antigravity CLI: `.gemini/antigravity-cli/settings.json:model` |
   | `AGENT_PERMISSIONS` | Optional space-separated `file:key.path=value` settings, files under the agent's save dir, that first-run makes whether or not it copied host state, so the agent runs without permission prompts. `true`/`false` are JSON booleans. Claude: `permissions.defaultMode=bypassPermissions` and `skipDangerousModePermissionPrompt=true` in `.claude/settings.json`; opencode: `session.permissions=autoaccept` in `.config/opencode/tui.json`; Antigravity CLI: `toolPermission=always-proceed` in `.gemini/antigravity-cli/settings.json` |
+  | `AGENT_TRUST_ENV` | Optional `NAME=VALUE` environment variable set in the container when `--trust-work-dir` is enabled, so the agent skips its "do you trust this folder?" prompt (e.g. `CLAUDE_CODE_SANDBOXED=1` for Claude Code) |
   | `AGENT_EXCLUSIVE_DIRS` | Optional `:`-separated directories, from `AGENT_STATE_DIRS`, that only one container at a time may use. See [Multiple containers](#multiple-containers) |
   | `AGENT_EXCLUSIVE_CARRY` | Optional `:`-separated files, relative to home, inside those directories (credentials), copied into a run's own copy |
   | `AGENT_CMD_INTERACTIVE_PROMPT`, `AGENT_CMD_INTERACTIVE_NO_PROMPT`, `AGENT_CMD_HEADLESS_PROMPT`, `AGENT_CMD_HEADLESS_NO_PROMPT` | Its command line in each mode, where `{args}` is the arguments after `--` and `{prompt}` the opening prompt |
@@ -672,7 +673,7 @@ Alternatively, pass `--env ANTHROPIC_API_KEY` (claude), a provider API key env v
 (antigravity-cli: agy uses the key only with that `modelProvider`, and refuses to start
 with it and no key) instead of mounting state.
 
-# Isolating your agent from upstream origin repos.
+## Isolating your agent from upstream origin repos
 
 You don't need to do this if your upstream repos need credentials, because your credentials won't be available inside the container. But to isolate your upstream repo from your agents, git clone your working tree locally. Git works fine with origin repos on the local filesystem. 
 
@@ -693,7 +694,7 @@ git merge agent1
 git push
 ```
 
-## UseIsolatedAgentRepos.ps1
+### UseIsolatedAgentRepos.ps1
 
 `UseIsolatedAgentRepos.ps1` caters to this workflow, using a mostly-one-way dataflow.
 
@@ -821,6 +822,9 @@ No container runtime needed. The tests stub `docker`/`container`/`wslc`/`uname` 
 ```powershell
 pwsh -NoProfile -File tests/Test-CodeIt.ps1
 pwsh -NoProfile -File tests/Test-CodeItDoctor.ps1
+pwsh -NoProfile -File tests/Test-CodeItDefaults.ps1
+pwsh -NoProfile -File tests/Test-UpdateOpencodeNews.ps1
+pwsh -NoProfile -File tests/xs/Test-CodeItXS.ps1
 ```
 
 - **macOS**: `./tests/run-all-tests.sh` works with the stock bash 3.2; the Apple-container detection paths are exercised via stubs, so neither Docker nor the `container` CLI needs to be installed.

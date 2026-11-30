@@ -135,6 +135,8 @@ Assert "-WhatIf leaves the page alone" ((Get-Content $testPage -Raw) -eq $before
 $help = @(& $pwshExe -NoProfile -Command "Get-Help '$updater' -Full | Out-String -Width 200") -join "`n"
 Assert "the script has full help" ($help.Contains('SYNOPSIS') -and $help.Contains('DESCRIPTION'))
 Assert "help links to the source of the data" ($help.Contains('https://models.dev/api.json'))
+$r = Invoke-Updater @('-help')
+Assert "-help exits 0 and prints help" ($r.code -eq 0 -and $r.out.Contains('SYNOPSIS'))
 $r = Invoke-Updater @('-Page', $testPage, '-ApiUrl', $fixtureFile, '-Provider', 'nosuch-provider')
 Assert "an unknown provider fails readably" ($r.code -ne 0 -and $r.out.Contains("Provider 'nosuch-provider' not found"))
 $r = Invoke-Updater @('-Page', (Join-Path $tmp 'no-such-page.html'), '-ApiUrl', $fixtureFile)
