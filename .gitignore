@@ -31,10 +31,10 @@
 *.[oO][lL][dD]
 ## SSH keys and ids
 *.[pP][pP][kK]
-[id_dsa]
-[id_ecdsa]
-[id_ed25519]
-[id_rsa]
+id_dsa
+id_ecdsa
+id_ed25519
+id_rsa
 
 # local secrets
 *.env
