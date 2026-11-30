@@ -754,15 +754,18 @@ ci_agent_detected() {
     return 1
 }
 
-# ci_add_via_code_it NAME BRANCH REPO CODE_IT DRY_RUN PROMPT: the plumbing shared by
-# code-it-add-agent and code-it-add-toolchain. With DRY_RUN=true it prints the prompt
-# and command and returns 0. Otherwise it refuses a dirty repo or an existing branch,
-# creates BRANCH, runs CODE_IT headless with PROMPT, prints the branch and a diff
-# summary, and returns code-it's exit code. If code-it fails having changed nothing,
-# BRANCH is deleted and the starting branch checked out again, so a retry can run.
+# ci_add_via_code_it NAME BRANCH REPO CODE_IT DRY_RUN PROMPT [CODE_IT_ARGS...]: the
+# plumbing shared by code-it-add-agent, code-it-add-toolchain and code-it-doctor.
+# With DRY_RUN=true it prints the prompt and command and returns 0. Otherwise it
+# refuses a dirty repo or an existing branch, creates BRANCH, runs CODE_IT headless
+# with PROMPT (and any extra CODE_IT_ARGS), prints the branch and a diff summary,
+# and returns code-it's exit code. If code-it fails having changed nothing, BRANCH
+# is deleted and the starting branch checked out again, so a retry can run.
 ci_add_via_code_it() {
     local name="$1" branch="$2" repo="$3" code_it="$4" dry_run="$5" prompt="$6"
-    local cmd=("$code_it" --headless --work-dir "$repo" --prompt "$prompt")
+    shift 6
+    local extra_args=("$@")
+    local cmd=("$code_it" --headless --work-dir "$repo" ${extra_args[@]+"${extra_args[@]}"} --prompt "$prompt")
 
     if [[ "$dry_run" == true ]]; then
         echo "Prompt:"
@@ -792,7 +795,8 @@ ci_add_via_code_it() {
     echo "    Creating branch $branch in $repo"
     git -C "$repo" checkout -b "$branch" || return 1
 
-    echo "    Running: $code_it --headless --work-dir $repo"
+    echo "    Running: $code_it --headless --work-dir $repo${extra_args:+ ${extra_args[*]}}"
+    echo "    (Running headless; output will appear once the agent finishes...)"
     "${cmd[@]}" || rc=$?
 
     echo

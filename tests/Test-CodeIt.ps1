@@ -2445,6 +2445,16 @@ Assert-Contains "Code-It-Build -a selects claude" $r.out 'agents claude;'
 $r = Invoke-Scenario $firstRun @('-y', '-d', '-w', $scriptDir, '-s', (Join-Path $tmp 'fr-alias'), '-t', 'node', '-agent', 'opencode', '-r', 'docker', '-codeItBuild', $stubFirst) $stubPath
 Assert "Code-It-FirstRun short aliases and singular -agent exit 0" ($r.code -eq 0)
 
+$r = Invoke-Scenario (Join-Path $scriptDir 'Code-It-Add-Agent.ps1') @('cursor', '-agent', 'claude', '-runtime', 'docker', '-saveDir', $save, '-image', 'my-img', '-dryRun') $stubPath
+Assert "Code-It-Add-Agent accepts forwarding options" ($r.code -eq 0)
+Assert-Contains "Code-It-Add-Agent forwards -agent" $r.out '-agent claude'
+Assert-Contains "Code-It-Add-Agent forwards -runtime" $r.out '-runtime docker'
+Assert-Contains "Code-It-Add-Agent forwards -image" $r.out '-image my-img'
+$r = Invoke-Scenario (Join-Path $scriptDir 'Code-It-Add-Toolchain.ps1') @('java', '-agent', 'claude', '-runtime', 'docker', '-saveDir', $save, '-image', 'my-img', '-dryRun') $stubPath
+Assert "Code-It-Add-Toolchain accepts forwarding options" ($r.code -eq 0)
+Assert-Contains "Code-It-Add-Toolchain forwards -agent" $r.out '-agent claude'
+Assert-Contains "Code-It-Add-Toolchain forwards -image" $r.out '-image my-img'
+
 # ---------------------------------------------------------------------------
 Remove-Item -Recurse -Force $tmp -EA Silent
 ""

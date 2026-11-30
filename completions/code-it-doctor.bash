@@ -3,7 +3,7 @@
 # Install by sourcing it, e.g. from ~/.bashrc:
 #     source /path/to/ContainerCodeIt/completions/code-it-doctor.bash
 
-_code_it_doctor_opts='--runtime -r --image -i --save-dir -s --no-live-test --yes -y --fix --repo --code-it --branch --dry-run -d --help -h'
+_code_it_doctor_opts='--runtime -r --image -i --save-dir -s --no-live-test --yes -y --fix --agent -a --repo --code-it --branch --dry-run -d --help -h'
 
 _code_it_doctor() {
     local cur prev

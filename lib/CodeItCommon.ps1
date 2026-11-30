@@ -713,24 +713,32 @@ function Get-CodeItAgentStateMkdirPaths([string]$dir, [string[]]$names) {
 
 function Bool-Arg([bool]$on) { if ($on) { 'true' } else { 'false' } }
 
-# Invoke-CodeItAdder NAME BRANCH REPO CODEIT DRYRUN PROMPT: the plumbing shared by
-# Code-It-Add-Agent and Code-It-Add-Toolchain. Prints its banners to the host and
-# returns the exit code. With DRYRUN it prints the prompt and command and does nothing
-# else. Otherwise it refuses a dirty repo or an existing branch, creates BRANCH, runs
-# CODEIT headless with PROMPT, prints the branch and diff summary, and returns
-# code-it's exit code. If code-it fails having changed nothing, BRANCH is deleted and
-# the starting branch checked out again, so a retry can run.
-function Invoke-CodeItAdder([string]$name, [string]$branch, [string]$repo, [string]$codeIt, [bool]$dryRun, [string]$prompt) {
+# Invoke-CodeItAdder NAME BRANCH REPO CODEIT DRYRUN PROMPT [EXTRAARGS]: the plumbing
+# shared by Code-It-Add-Agent, Code-It-Add-Toolchain and Code-It-Doctor. Prints its
+# banners to the host and returns the exit code. With DRYRUN it prints the prompt
+# and command and does nothing else. Otherwise it refuses a dirty repo or an
+# existing branch, creates BRANCH, runs CODEIT headless with PROMPT (and any
+# EXTRAARGS), prints the branch and diff summary, and returns code-it's exit code.
+# If code-it fails having changed nothing, BRANCH is deleted and the starting branch
+# checked out again, so a retry can run.
+function Invoke-CodeItAdder([string]$name, [string]$branch, [string]$repo, [string]$codeIt, [bool]$dryRun, [string]$prompt, [hashtable]$extraArgs = @{}) {
     # A hashtable, as splatting an array into a script passes '-headless' and the
     # rest as positional values, not as parameter names
     $codeItArgs = @{ headless = $true; WorkDirToMount = $repo; prompt = $prompt }
+    $extraSummary = ""
+    foreach ($k in ($extraArgs.Keys | Sort-Object)) {
+        if ($extraArgs[$k]) {
+            $codeItArgs[$k] = $extraArgs[$k]
+            $extraSummary += " -$k $($extraArgs[$k])"
+        }
+    }
 
     if ($dryRun) {
         Write-Host "Prompt:"
         Write-Host $prompt
         Write-Host ""
         Write-Host "Command:"
-        Write-Host "$codeIt -headless -WorkDirToMount $repo -prompt <the prompt above>"
+        Write-Host "$codeIt -headless -WorkDirToMount $repo$extraSummary -prompt <the prompt above>"
         return 0
     }
 
@@ -753,7 +761,8 @@ function Invoke-CodeItAdder([string]$name, [string]$branch, [string]$repo, [stri
     & git -C $repo checkout -b $branch | Out-Host
     if ($LASTEXITCODE -ne 0) { return [int]$LASTEXITCODE }
 
-    Write-Host "    Running: $codeIt -headless -WorkDirToMount $repo"
+    Write-Host "    Running: $codeIt -headless -WorkDirToMount $repo$extraSummary"
+    Write-Host "    (Running headless; output will appear once the agent finishes...)"
     # Stream the launcher's output straight to the host, so it is not captured as
     # this function's return value.
     & $codeIt @codeItArgs | Out-Host

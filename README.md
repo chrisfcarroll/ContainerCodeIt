@@ -802,6 +802,7 @@ dirty repository, never commits to your current branch and never pushes.
 | `--no-live-test` | `-noLiveTest` | off | Skip the clipboard round trip |
 | `--yes`, `-y` | `-yes`, `-y` | off | Run the clipboard round trip without asking |
 | `--fix` | `-fix` | off | Have code-it investigate and fix what was found |
+| `--agent`, `-a NAME` | `-agent`, `-a NAME` | code-it's default | Coding agent for `--fix` |
 | `--repo` | `-repo` | script's directory | Repository for `--fix` |
 | `--code-it` | `-codeIt` | `code-it.sh` / `Code-It.ps1` | Launcher for `--fix` |
 | `--branch` | `-branch` | `doctor/<yyyymmdd-HHMMSS>` | Branch for `--fix` |

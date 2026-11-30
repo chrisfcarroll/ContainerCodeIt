@@ -14,7 +14,7 @@ _code_it_doctor() {
     esac
 
     compadd -- --runtime -r --image -i --save-dir -s --no-live-test --yes -y --fix \
-        --repo --code-it --branch --dry-run -d --help -h
+        --agent -a --repo --code-it --branch --dry-run -d --help -h
 }
 
 _code_it_doctor "$@"

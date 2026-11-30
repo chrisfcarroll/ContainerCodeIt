@@ -23,6 +23,7 @@
 #   --fix                After the checks, run code-it headless on this repository with
 #                        the report (and PROBLEM, if given) to investigate and fix it.
 #                        A PROBLEM implies --fix.
+#   --agent, -a NAME     Coding agent for --fix. Default: code-it's.
 #   --repo DIR           Repository for --fix. Default: this script's directory.
 #   --code-it PATH       code-it launcher for --fix. Default: ./code-it.sh next to this
 #                        script. Mainly useful for testing.
@@ -44,8 +45,12 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$script_dir/lib/code-it-common.sh"
 
 runtime=""
+runtime_explicit=false
 image=""
+image_explicit=false
 save_dir="$HOME/.config/code-it"
+save_dir_explicit=false
+agent_arg=""
 live_test=true
 assume_yes=false
 fix=false
@@ -57,9 +62,10 @@ problem_text=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --runtime|-r)  ci_need_arg "$1" $#; runtime="$2"; shift 2 ;;
-        --image|-i)    ci_need_arg "$1" $#; image="$2"; shift 2 ;;
-        --save-dir|-s) ci_need_arg "$1" $#; save_dir="$2"; shift 2 ;;
+        --runtime|-r)  ci_need_arg "$1" $#; runtime="$2"; runtime_explicit=true; shift 2 ;;
+        --image|-i)    ci_need_arg "$1" $#; image="$2"; image_explicit=true; shift 2 ;;
+        --save-dir|-s) ci_need_arg "$1" $#; save_dir="$2"; save_dir_explicit=true; shift 2 ;;
+        --agent|-a)    ci_need_arg "$1" $#; agent_arg="$2"; shift 2 ;;
         --no-live-test) live_test=false; shift ;;
         --yes|-y)      assume_yes=true; shift ;;
         --fix)         fix=true; shift ;;
@@ -487,7 +493,8 @@ repo=$(cd "$repo" && pwd)
 
 IFS= read -r -d '' prompt <<EOF || true
 You are diagnosing and fixing a problem with ContainerCodeIt (code-it), the repository
-in /work, for a user who ran code-it-doctor on their host.
+in your current working directory (mounted under /work/<parent>/<name>), for a user who
+ran code-it-doctor on their host.
 
 The user's problem: ${problem_text:-none described; fix the problems the doctor found below}
 
@@ -514,6 +521,12 @@ Then:
 Do not push. Work only on the current branch.
 EOF
 
-ci_add_via_code_it "doctor" "$branch" "$repo" "$code_it" "$dry_run" "$prompt" && exit 0
+fix_forward=()
+[[ -n "$agent_arg" ]] && fix_forward+=(--agent "$agent_arg")
+[[ "$runtime_explicit" == true ]] && fix_forward+=(--runtime "$runtime")
+[[ "$save_dir_explicit" == true ]] && fix_forward+=(--save-dir "$save_dir")
+[[ "$image_explicit" == true ]] && fix_forward+=(--image "$image")
+
+ci_add_via_code_it "doctor" "$branch" "$repo" "$code_it" "$dry_run" "$prompt" ${fix_forward[@]+"${fix_forward[@]}"} && exit 0
 rc=$?
 exit "$rc"

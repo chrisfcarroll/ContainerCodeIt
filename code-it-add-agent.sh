@@ -10,6 +10,10 @@
 # Options:
 #   --url URL         URL of the agent's official documentation (optional; the agent
 #                     will otherwise search for it).
+#   --agent, -a NAME  Coding agent to run inside the container. Default: code-it's.
+#   --runtime, -r NAME Container runtime to pass to code-it.
+#   --save-dir, -s DIR Save dir to pass to code-it.
+#   --image, -i NAME  Image to pass to code-it.
 #   --repo DIR        Repository to add the agent to. Default: this script's directory.
 #   --code-it PATH    code-it launcher to invoke. Default: ./code-it.sh next to this
 #                     script. Mainly useful for testing.
@@ -34,12 +38,33 @@ repo="$script_dir"
 code_it="$script_dir/code-it.sh"
 branch=""
 dry_run=false
+forward_args=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --url)
             ci_need_arg "$1" $#
             url="$2"
+            shift 2
+            ;;
+        --agent|-a)
+            ci_need_arg "$1" $#
+            forward_args+=(--agent "$2")
+            shift 2
+            ;;
+        --runtime|-r)
+            ci_need_arg "$1" $#
+            forward_args+=(--runtime "$2")
+            shift 2
+            ;;
+        --save-dir|-s)
+            ci_need_arg "$1" $#
+            forward_args+=(--save-dir "$2")
+            shift 2
+            ;;
+        --image|-i)
+            ci_need_arg "$1" $#
+            forward_args+=(--image "$2")
             shift 2
             ;;
         --repo)
@@ -152,6 +177,6 @@ If it passes the gate:
 Do not push. Work only on the current branch.
 EOF
 
-ci_add_via_code_it "$name" "$branch" "$repo" "$code_it" "$dry_run" "$prompt" && exit 0
+ci_add_via_code_it "$name" "$branch" "$repo" "$code_it" "$dry_run" "$prompt" ${forward_args[@]+"${forward_args[@]}"} && exit 0
 rc=$?
 exit "$rc"

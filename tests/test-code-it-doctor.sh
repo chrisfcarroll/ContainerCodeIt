@@ -295,7 +295,14 @@ assert_contains "--fix with nothing wrong has nothing to fix" "$out" "Nothing to
 out=$(run_doctor TERM_PROGRAM=WezTerm -- --no-live-test --repo "$repo_a" --code-it "$stub_ci" --branch doctor/test "it broke"); rc=$?
 [[ "$rc" == 0 ]]; assert "--fix run exit code" "$?"
 assert_contains "--fix runs code-it headless" "$out" "STUB-CODE-IT --headless --work-dir $repo_a"
+assert_contains "--fix prints headless waiting notice" "$out" "Running headless; output will appear once the agent finishes"
 [[ "$(git -C "$repo_a" rev-parse --abbrev-ref HEAD)" == doctor/test ]]; assert "--fix works on its own branch" "$?"
+
+out=$(run_doctor TERM_PROGRAM=WezTerm -- --no-live-test --repo "$repo_a" --code-it "$stub_ci" --agent claude --runtime docker --image code-it-alpine-dotnet-node --dry-run "it broke"); rc=$?
+assert_contains "--fix forwards --agent to code-it" "$out" "--agent claude"
+assert_contains "--fix forwards explicit --runtime to code-it" "$out" "--runtime docker"
+assert_contains "--fix forwards explicit --image to code-it" "$out" "--image code-it-alpine-dotnet-node"
+assert_contains "--fix prompt points to current working directory, not bare /work" "$out" "current working directory"
 
 repo_b="$tmp/repo-b"; mkrepo "$repo_b"
 run_doctor TERM_PROGRAM=WezTerm STUB_CODE_IT_EXIT=3 -- --no-live-test --repo "$repo_b" --code-it "$stub_ci" "it broke" >/dev/null

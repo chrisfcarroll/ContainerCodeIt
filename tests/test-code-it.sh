@@ -2354,6 +2354,17 @@ out=$(HOME="$tmp/fr-singular-home" STUB_FIRST_BUILD_MARKER="$tmp/fr-singular-bui
 assert "code-it-first-run accepts singular --agent" "$?"
 assert_contains "code-it-first-run --agent forwards to code-it-build" "$out" "--agent opencode"
 
+out=$("$script_dir/code-it-add-agent.sh" cursor --agent claude --runtime docker --save-dir "$save" --image my-img --dry-run 2>&1)
+assert "code-it-add-agent accepts forwarding options" "$?"
+assert_contains "code-it-add-agent forwards --agent" "$out" "--agent claude"
+assert_contains "code-it-add-agent forwards --runtime" "$out" "--runtime docker"
+assert_contains "code-it-add-agent forwards --save-dir" "$out" "--save-dir $save"
+assert_contains "code-it-add-agent forwards --image" "$out" "--image my-img"
+out=$("$script_dir/code-it-add-toolchain.sh" java --agent claude --runtime docker --save-dir "$save" --image my-img --dry-run 2>&1)
+assert "code-it-add-toolchain accepts forwarding options" "$?"
+assert_contains "code-it-add-toolchain forwards --agent" "$out" "--agent claude"
+assert_contains "code-it-add-toolchain forwards --image" "$out" "--image my-img"
+
 # ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"

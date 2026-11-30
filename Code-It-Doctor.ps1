@@ -43,6 +43,9 @@
     After the checks, run code-it headless on this repository with the report (and
     Problem, if given) to investigate and fix it.
 
+.PARAMETER agent
+    Coding agent for -fix. Default: Code-It's. Alias: -a
+
 .PARAMETER repo
     Repository for -fix. Default: this script's directory.
 
@@ -77,6 +80,8 @@ param (
     [Alias('y')]
     [switch]$yes          = $false,
     [switch]$fix          = $false,
+    [Alias('a')]
+    [string]$agent        = "",
     [string]$repo         = "",
     [string]$codeIt       = "",
     [string]$branch       = "",
@@ -489,7 +494,8 @@ if (-not $branch) { $branch = "doctor/$(Get-Date -Format 'yyyyMMdd-HHmmss')" }
 $problemLine = if ($problemText) { $problemText } else { 'none described; fix the problems the doctor found below' }
 $prompt = @"
 You are diagnosing and fixing a problem with ContainerCodeIt (code-it), the repository
-in /work, for a user who ran code-it-doctor on their host.
+in your current working directory (mounted under /work/<parent>/<name>), for a user who
+ran code-it-doctor on their host.
 
 The user's problem: $problemLine
 
@@ -518,5 +524,10 @@ Then:
 Do not push. Work only on the current branch.
 '@
 
-$rc = Invoke-CodeItAdder -name 'doctor' -branch $branch -repo $repo -codeIt $codeIt -dryRun $dryRun.IsPresent -prompt $prompt
+$fixExtra = @{}
+if ($agent)                                 { $fixExtra['agent']   = $agent }
+if ($PSBoundParameters.ContainsKey('runtime')) { $fixExtra['runtime'] = $runtime }
+if ($PSBoundParameters.ContainsKey('saveDir')) { $fixExtra['saveDir'] = $saveDir }
+if ($PSBoundParameters.ContainsKey('image'))   { $fixExtra['image']   = $image }
+$rc = Invoke-CodeItAdder -name 'doctor' -branch $branch -repo $repo -codeIt $codeIt -dryRun $dryRun.IsPresent -prompt $prompt -extraArgs $fixExtra
 exit $rc

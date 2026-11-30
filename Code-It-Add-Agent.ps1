@@ -20,6 +20,18 @@
 .PARAMETER url
     URL of the agent's official documentation (optional).
 
+.PARAMETER agent
+    Coding agent to run inside the container. Default: Code-It's. Alias: -a
+
+.PARAMETER runtime
+    Container runtime to pass to Code-It. Alias: -r
+
+.PARAMETER saveDir
+    Save dir to pass to Code-It. Alias: -s
+
+.PARAMETER image
+    Image to pass to Code-It. Alias: -i
+
 .PARAMETER repo
     Repository to add the agent to. Default: this script's directory.
 
@@ -41,6 +53,14 @@ param (
     [Parameter(Position = 0)]
     [string]$Name         = "",
     [string]$url          = "",
+    [Alias('a')]
+    [string]$agent        = "",
+    [Alias('r')]
+    [string]$runtime      = "",
+    [Alias('s')]
+    [string]$saveDir      = "",
+    [Alias('i')]
+    [string]$image        = "",
     [string]$repo         = "",
     [string]$codeIt       = "",
     [string]$branch       = "",
@@ -126,5 +146,10 @@ Do not push. Work only on the current branch.
 . "$PSScriptRoot/lib/CodeItCommon.ps1"
 
 # Hand off to the plumbing shared with Code-It-Add-Toolchain.ps1.
-$rc = Invoke-CodeItAdder -name $Name -branch $branch -repo $repo -codeIt $codeIt -dryRun $dryRun.IsPresent -prompt $prompt
+$extra = @{}
+if ($agent)   { $extra['agent']   = $agent }
+if ($runtime) { $extra['runtime'] = $runtime }
+if ($saveDir) { $extra['saveDir'] = $saveDir }
+if ($image)   { $extra['image']   = $image }
+$rc = Invoke-CodeItAdder -name $Name -branch $branch -repo $repo -codeIt $codeIt -dryRun $dryRun.IsPresent -prompt $prompt -extraArgs $extra
 exit $rc

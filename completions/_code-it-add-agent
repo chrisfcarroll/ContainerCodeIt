@@ -12,7 +12,7 @@ _code_it_add_agent() {
         (--url|--branch)   return ;;   # free text
     esac
 
-    compadd -- --url --repo --code-it --branch --dry-run -d --help -h
+    compadd -- --url --agent -a --runtime -r --save-dir -s --image -i --repo --code-it --branch --dry-run -d --help -h
 }
 
 _code_it_add_agent "$@"

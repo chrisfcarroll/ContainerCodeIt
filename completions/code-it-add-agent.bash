@@ -3,7 +3,7 @@
 # Install by sourcing it, e.g. from ~/.bashrc:
 #     source /path/to/ContainerCodeIt/completions/code-it-add-agent.bash
 
-_code_it_add_agent_opts='--url --repo --code-it --branch --dry-run -d --help -h'
+_code_it_add_agent_opts='--url --agent -a --runtime -r --save-dir -s --image -i --repo --code-it --branch --dry-run -d --help -h'
 
 _code_it_add_agent() {
     local cur prev

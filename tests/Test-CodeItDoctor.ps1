@@ -253,8 +253,8 @@ if ($onWindows) {
 "7. -fix hands the report to code-it"
 $stubCi = Join-Path $tmp 'Stub-Code-It.ps1'
 Set-Content -Path $stubCi -Value @'
-param([switch]$headless, [string]$WorkDirToMount, [string]$prompt)
-Write-Output "STUB-CODE-IT headless=$headless workdir=$WorkDirToMount"
+param([switch]$headless, [string]$WorkDirToMount, [string]$prompt, [string]$agent, [string]$runtime, [string]$saveDir, [string]$image)
+Write-Output "STUB-CODE-IT headless=$headless workdir=$WorkDirToMount agent=$agent runtime=$runtime saveDir=$saveDir image=$image"
 exit [int]($env:STUB_CODE_IT_EXIT ?? 0)
 '@
 function New-Repo([string]$d) {
@@ -283,7 +283,14 @@ Assert "nothing to fix exits 0" ($r.code -eq 0)
 $r = Invoke-Doctor @('-noLiveTest', '-repo', $repoA, '-codeIt', $stubCi, '-branch', 'doctor/test', 'it broke') @{ TERM_PROGRAM = 'WezTerm' }
 Assert "-fix run exit code" ($r.code -eq 0)
 Assert-Contains "-fix runs code-it headless" $r.out "STUB-CODE-IT headless=True workdir=$repoA"
+Assert-Contains "-fix prints headless waiting notice" $r.out 'Running headless; output will appear once the agent finishes'
 Assert "-fix works on its own branch" ((git -C $repoA rev-parse --abbrev-ref HEAD) -eq 'doctor/test')
+
+$r = Invoke-Doctor @('-noLiveTest', '-repo', $repoA, '-codeIt', $stubCi, '-agent', 'claude', '-image', 'code-it-alpine-dotnet-node', '-dryRun', 'it broke') @{ TERM_PROGRAM = 'WezTerm' }
+Assert-Contains "-fix forwards -agent to code-it" $r.out '-agent claude'
+Assert-Contains "-fix forwards explicit -runtime to code-it" $r.out '-runtime docker'
+Assert-Contains "-fix forwards explicit -image to code-it" $r.out '-image code-it-alpine-dotnet-node'
+Assert-Contains "-fix prompt points to current working directory, not bare /work" $r.out 'current working directory'
 
 $repoB = Join-Path $tmp 'repo-b'; New-Repo $repoB
 $r = Invoke-Doctor @('-noLiveTest', '-repo', $repoB, '-codeIt', $stubCi, 'it broke') @{ TERM_PROGRAM = 'WezTerm'; STUB_CODE_IT_EXIT = '3' }
