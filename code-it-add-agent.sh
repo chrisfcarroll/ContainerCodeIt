@@ -2,7 +2,7 @@
 #
 # Adds a new coding agent definition to this repository by running code-it headless
 # with a built-in prompt. The in-container agent reads the new agent's official docs,
-# adds agents/<name>/ in the format documented in README.md, adds tests, and commits.
+# adds agents/<name>/ in the format documented in docs/extending.md, adds tests, and commits.
 #
 # Usage:
 #   ./code-it-add-agent.sh NAME [OPTIONS]
@@ -146,7 +146,7 @@ If it passes the gate:
 1. Read the agent's official documentation: the install method, its binary path in
    the container, its config/state/auth locations, and its CLI flags for opening a
    prompt interactively and for non-interactive (headless) runs.
-2. Add agents/$name/ following the format in README.md ("Agents") and the existing
+2. Add agents/$name/ following the format in docs/extending.md and the existing
    agents/opencode and agents/claude:
    - config (key=value): AGENT_NAME, AGENT_SHORT (leave empty: short flags are
      built into the launchers; use AGENT_ALIASES instead), AGENT_COMMAND, AGENT_BINARY,
@@ -171,7 +171,8 @@ If it passes the gate:
    - models.txt (optional): model labels when the agent does not use provider/model
      ids.
 3. Add tests to tests/test-code-it.sh and tests/Test-CodeIt.ps1 (prompt translation
-   in all modes, mounts, unknown agent), a README row, and completion entries.
+   in all modes, mounts, unknown agent), update docs/extending.md (prompt translation
+   row), and add completion entries.
 4. Run ./tests/run-all-tests.sh and fix any failures.
 5. Commit with a conventional commit message.
 

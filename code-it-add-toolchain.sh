@@ -156,8 +156,8 @@ If it passes the gate, follow how the existing toolchains are defined as data:
      TOOLCHAIN_DETECT=<host command(s), colon-separated>,
      TOOLCHAIN_ALIASES=<space-separated aliases, if any>, and
      TOOLCHAIN_PACKAGE_CACHE=<implied package cache, if any>.
-2. Add completions (bash, zsh, PowerShell) and the README tables and "Toolchains"
-   section.
+2. Add completions (bash, zsh, PowerShell) and update docs/extending.md if needed
+   (keep README.md concise; toolchains are discovered dynamically via --list-toolchains).
 3. If the toolchain has a package manager with a well-known global cache, add a
    package-caches/<name>/ definition: find the host cache (environment variable,
    then config, then default path, as NuGet does), mount it read-only at
