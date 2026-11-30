@@ -542,6 +542,13 @@ assert "setting model with quote and backslash without jq exits 0" "$?"
 valid_json "$nojq_d/.claude/settings.json"
 [[ "$?" != "1" ]]; assert "escaped model produces valid JSON" "$?"
 
+out=$(PATH="$clean_path" "$defaults" -s "$nojq_d" --toolchain node 2>&1)
+grep -q '^default-toolchain=node$' "$nojq_d/defaults"; assert "--toolchain saves default-toolchain before clear" "$?"
+out=$(PATH="$clean_path" "$defaults" -s "$nojq_d" --toolchain none 2>&1)
+assert "--toolchain none exits 0" "$?"
+grep -q '^default-toolchain=' "$nojq_d/defaults"
+[[ "$?" != "0" ]]; assert "--toolchain none clears default-toolchain" "$?"
+
 # ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"

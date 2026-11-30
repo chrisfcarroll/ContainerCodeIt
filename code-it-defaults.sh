@@ -27,8 +27,8 @@
 #                           Repeatable. Any model string is accepted: the catalog of
 #                           known models is best effort and always incomplete.
 #   --toolchain, -t LIST    Set the default toolchain list, as code-it --toolchain
-#                           would take it. Overrides code-it's remembered-image
-#                           heuristic; an explicit --toolchain still wins.
+#                           would take it. `none` clears it. Overrides code-it's
+#                           remembered-image heuristic; an explicit --toolchain still wins.
 #   --trust-work-dir yes|no Whether code-it tells the agent to trust the work dir,
 #                           as code-it --trust-work-dir does, so it does not ask "do
 #                           you trust this folder?". Only for code you trust: the
@@ -769,13 +769,18 @@ for m in ${model_args[@]+"${model_args[@]}"}; do
     set_model "${m%%=*}" "${m#*=}" || rc=1
 done
 if [[ "$toolchain_set" == true ]]; then
-    resolved=$(ci_resolve_toolchain "$toolchain_arg" "$toolchains_dir") || resolved=""
-    if [[ -z "$resolved" ]]; then
-        echo "Warning: --toolchain needs at least one known toolchain." >&2
-        rc=1
+    if [[ "$toolchain_arg" == "none" ]]; then
+        defaults_set default-toolchain ""
+        echo "    Default toolchain: none"
     else
-        defaults_set default-toolchain "$(ci_join , "$resolved")"
-        echo "    Default toolchain: $(ci_join , "$resolved")"
+        resolved=$(ci_resolve_toolchain "$toolchain_arg" "$toolchains_dir") || resolved=""
+        if [[ -z "$resolved" ]]; then
+            echo "Warning: --toolchain needs at least one known toolchain." >&2
+            rc=1
+        else
+            defaults_set default-toolchain "$(ci_join , "$resolved")"
+            echo "    Default toolchain: $(ci_join , "$resolved")"
+        fi
     fi
 fi
 if [[ -n "$trust_arg" ]]; then

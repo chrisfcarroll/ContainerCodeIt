@@ -234,9 +234,9 @@ model in the agent's own configuration under the save dir, where every run picks
 .\Code-It-Defaults.ps1 -refreshModels
 ```
 
-They accept `--agent/-agent` (an alias such as `agy` saves the agent's own name),
+They accept `--agent/-agent` (an alias such as `agy` saves the agent's own name; `none` clears it),
 `--model/-model AGENT=MODEL` (an empty MODEL clears it),
-`--toolchain/-toolchain`, `--trust-work-dir/-trustWorkDir yes|no`,
+`--toolchain/-toolchain` (`none` clears it), `--trust-work-dir/-trustWorkDir yes|no`,
 `--runtime/-runtime docker|container|wslc|none`, `--show/-show`, `--refresh-models/-refreshModels`,
 `--save-dir/-saveDir` and `--dry-run/-dryRun`; see `--help`.
 

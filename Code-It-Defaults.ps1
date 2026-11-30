@@ -34,8 +34,9 @@
     effort and always incomplete.
 
 .PARAMETER toolchain
-    Set the default toolchain list, as Code-It -toolchain would take it. Overrides
-    Code-It's remembered-image heuristic; an explicit -toolchain still wins.
+    Set the default toolchain list, as Code-It -toolchain would take it. `none`
+    clears it. Overrides Code-It's remembered-image heuristic; an explicit
+    -toolchain still wins.
 
 .PARAMETER trustWorkDir
     yes or no: whether Code-It tells the agent to trust the work dir, as Code-It
@@ -592,14 +593,19 @@ foreach ($m in $model) {
     if (-not (Set-Model ($m.Substring(0, $sep)) ($m.Substring($sep + 1)))) { $rc = 1 }
 }
 if ($toolchain) {
-    $resolved = Resolve-CodeItToolchain $toolchain $toolchainsDir
-    if ($null -eq $resolved -or $resolved.Count -eq 0) {
-        Write-Warning "-toolchain needs at least one known toolchain."
-        $rc = 1
+    if ($toolchain -eq 'none') {
+        Set-DefaultLine 'default-toolchain' ""
+        Write-Host "    Default toolchain: none"
     } else {
-        $joined = $resolved -join ','
-        Set-DefaultLine 'default-toolchain' $joined
-        Write-Host "    Default toolchain: $joined"
+        $resolved = Resolve-CodeItToolchain $toolchain $toolchainsDir
+        if ($null -eq $resolved -or $resolved.Count -eq 0) {
+            Write-Warning "-toolchain needs at least one known toolchain."
+            $rc = 1
+        } else {
+            $joined = $resolved -join ','
+            Set-DefaultLine 'default-toolchain' $joined
+            Write-Host "    Default toolchain: $joined"
+        }
     }
 }
 if ($trustWorkDir) {

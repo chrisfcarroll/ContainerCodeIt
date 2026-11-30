@@ -468,6 +468,9 @@ if ($env:OS -eq 'Windows_NT') {
 }
 $r = Invoke-Scenario "& '$codeIt' -dryRun -WorkDirToMount '$scriptDir' -saveDir '$dtSave'" "$dtStub$sep$origPath"
 Assert-Contains "saved default toolchain stays node and warns on label mismatch" $r.out "looks built for toolchains 'dotnet' but -toolchain is 'node'"
+$r = Invoke-Scenario "& '$defaults' -saveDir '$dtSave' -toolchain none" $stubPath
+Assert "-toolchain none exits 0" ($r.code -eq 0)
+Assert "-toolchain none clears default-toolchain" (-not ((Get-Content "$dtSave/defaults") -match '^default-toolchain='))
 
 # ---------------------------------------------------------------------------
 ""
