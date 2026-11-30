@@ -179,7 +179,7 @@ toolchains and package caches). They accept the same logical parameters:
 | `--list-agents` | `-listAgents` | - | List the agents in the default image (the one `code-it` runs without `--toolchain` or `--image`) and in each other code-it image, then those available for a new build, and exit |
 | `--list-toolchains` | `-listToolchains` | - | The same for toolchains and their aliases |
 | `--list-package-caches` | `-listPackageCaches` | - | List the available package caches and exit |
-| `--rebuild` | `-rebuild` | off | Bump the Dockerfile's `# last changed` dates to today, to force the agent and toolchain install layers to refresh. |
+| `--rebuild` | `-rebuild` | off | Bump the `# last changed` dates in the Dockerfile and selected fragments to today, busting the layer cache to refresh unpinned installers (Claude Code, Bun, .NET, Alpine packages). For version-pinned installers (`opencode`, `codex`, `antigravity-cli`, `powershell`), `git pull` or update the pinned version in their `install.dockerfile` first |
 | `--locale`, `-l` | `-locale`, `-l` | `like-host` | The image's locale (`LANG`). See [Locale](#locale) |
 | `--image`, `-i` | `-image`, `-i` | `code-it-alpine-<chains>` | Image name to build |
 | `--dockerfile-dir` | `-dockerfileDir` | script's directory | Directory containing the Dockerfile |
@@ -605,7 +605,7 @@ whole path, and run `code-it-doctor` to check yours.
 ### Other Rough Edges
 
 - Tested mostly on MacOs and Win11.
-- To update the agent harnesses you must rebuild the image (`code-it-build --toolchain <chains> --rebuild` / `Code-It-Build.ps1 -toolchain <chains> -rebuild`)
+- To update the agent harnesses, rebuild the image (`code-it-build --toolchain <chains> --rebuild` / `Code-It-Build.ps1 -toolchain <chains> -rebuild`). `--rebuild` refreshes unpinned installers (Claude Code, Alpine packages, .NET, Bun); version-pinned installers (`opencode`, `codex`, `antigravity-cli`, `powershell`) need `git pull` (or a version bump in their `install.dockerfile`) first.
 - Putting .sh on the bash scripts is surely a dubious design choice.
 - Git configuration and indexing on Windows
   - When Git alternates between Windows and the Linux container on a bind-mounted

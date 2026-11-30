@@ -46,8 +46,11 @@
     List the available package caches and exit.
 
 .PARAMETER rebuild
-    Bump the "# last changed" dates in the Dockerfile and selected agent install
-    fragments to today first, so the agent install layers rerun and the agents update.
+    Bump the "# last changed" dates in the Dockerfile and selected fragments to
+    today first, busting the layer cache to refresh unpinned installers (Claude
+    Code, Bun, .NET, Alpine packages). Version-pinned installers (opencode,
+    codex, antigravity-cli, powershell) need git pull or a version bump in their
+    install.dockerfile first.
 
 .PARAMETER locale
     The container's locale (its LANG), e.g. en_GB.UTF-8 or en-GB. Default: like-host,

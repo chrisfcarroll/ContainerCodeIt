@@ -32,8 +32,11 @@
 #   --list-toolchains        The same for toolchains (and their aliases).
 #   --list-package-caches    List the available package caches and exit.
 #   --rebuild                Bump the "# last changed" dates in the Dockerfile and the
-#                            selected fragments to today first, so those layers rerun
-#                            and the agents and toolchains update.
+#                            selected fragments to today first, busting the layer cache
+#                            to refresh unpinned installers (Claude Code, Bun, .NET,
+#                            Alpine packages). Version-pinned installers (opencode,
+#                            codex, antigravity-cli, powershell) need git pull or a
+#                            version bump in their install.dockerfile first.
 #   --locale, -l LOCALE      The container's locale (its LANG), e.g. en_GB.UTF-8 or en-GB.
 #                            Default: like-host, the host's own locale, read from
 #                            LC_ALL or LANG, else macOS's AppleLocale or the Windows
