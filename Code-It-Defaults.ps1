@@ -377,7 +377,7 @@ function Set-Trust([string]$answer) {
     return $false
 }
 
-function Read-Choice([string]$label, [string]$default, [string]$detected, [string]$current, [string[]]$items) {
+function Read-Choice([string]$label, [string]$default, [string[]]$detected, [string]$current, [string[]]$items) {
     Write-Host "$label (detected marked *):"
     for ($i = 0; $i -lt $items.Count; $i++) {
         $flag = ''
@@ -404,7 +404,7 @@ function Invoke-Interactive {
     $preselect = $savedAgent
     if (-not $preselect) { $preselect = if ($detectedAgents.Count) { $detectedAgents[0] } else { '' } }
     if (-not $preselect) { $preselect = $script:CodeItDefaultAgents[0] }
-    $answer = Get-CodeItAgentAlias $agentsDir (Read-Choice 'default agent' $preselect ($detectedAgents -join ' ') $savedAgent $agentsAvailable)
+    $answer = Get-CodeItAgentAlias $agentsDir (Read-Choice 'default agent' $preselect $detectedAgents $savedAgent $agentsAvailable)
     if (-not $answer -or $answer -eq 'none') {
         $chosen = $null
         Set-DefaultLine 'default-agent' ""
@@ -507,7 +507,7 @@ function Invoke-Interactive {
         $preselect = (@($detectedToolchain | Where-Object { $_ -ne 'powershell' }) + 'powershell') -join ','
         $preselectItems = $detectedToolchain + 'powershell'
     }
-    $answer = Read-Choice 'default toolchain' $preselect ($detectedToolchain -join ' ') $savedToolchain $toolchainAvailable
+    $answer = Read-Choice 'default toolchain' $preselect $detectedToolchain $savedToolchain $toolchainAvailable
     if (-not $answer -or $answer -eq 'none') {
         Set-DefaultLine 'default-toolchain' ""
         Write-Host "    Default toolchain cleared"

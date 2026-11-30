@@ -433,6 +433,26 @@ $r = Invoke-ScenarioWithAnswers "& '$defaults' -saveDir '$rtD'" $wslcPathD @('',
 Assert "interactive none clears the runtime" (-not ((Get-Content "$rtD/defaults") -match '^default-runtime='))
 
 # ---------------------------------------------------------------------------
+"13. Interactive marks multiple detected agents and toolchains with *"
+$stubMulti = Join-Path $tmp 'stub-multi'
+$null = New-Item -ItemType Directory -Force -Path $stubMulti
+foreach ($tool in @('claude', 'opencode', 'node', 'bun')) {
+    if ($env:OS -eq 'Windows_NT') {
+        Set-Content -Path (Join-Path $stubMulti "$tool.cmd") -Value "@echo off`r`necho 1.0.0"
+    } else {
+        $p = Join-Path $stubMulti $tool
+        Set-Content -Path $p -Value "#!/bin/sh`necho 1.0.0"
+        chmod +x $p
+    }
+}
+$multiD = Join-Path $tmp 'multi-d'
+$r = Invoke-ScenarioWithAnswers "& '$defaults' -saveDir '$multiD'" "$stubMulti$sep$stubPath" @('', '', '', '', '', '', '')
+Assert "multiple detected agents: claude marked *" ($r.out -match '\d+\) claude \*')
+Assert "multiple detected agents: opencode marked *" ($r.out -match '\d+\) opencode \*')
+Assert "multiple detected toolchains: node marked *" ($r.out -match '\d+\) node \*')
+Assert "multiple detected toolchains: bun marked *" ($r.out -match '\d+\) bun \*')
+
+# ---------------------------------------------------------------------------
 ""
 "Results: $script:pass passed, $script:fail failed"
 if ($script:fail -gt 0) { exit 1 }
