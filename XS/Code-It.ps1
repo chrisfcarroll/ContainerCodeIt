@@ -207,8 +207,9 @@ if ($build -or $LASTEXITCODE -ne 0) {
     }
 }
 
-$user = ($env:GIT_AUTHOR_NAME, "$(git config --get user.name 2>$null)" | Where-Object { $_ } | Select-Object -First 1)
-$email = ($env:GIT_AUTHOR_EMAIL, "$(git config --get user.email 2>$null)" | Where-Object { $_ } | Select-Object -First 1)
+$hasGit = [bool](Get-Command git -EA Ignore)
+$user = if ($env:GIT_AUTHOR_NAME) { $env:GIT_AUTHOR_NAME } elseif ($hasGit) { "$(git config --get user.name 2>$null)" } else { '' }
+$email = if ($env:GIT_AUTHOR_EMAIL) { $env:GIT_AUTHOR_EMAIL } elseif ($hasGit) { "$(git config --get user.email 2>$null)" } else { '' }
 
 $cmd = @($runtime, 'run', '-it', '--rm')
 # Apple's container gives too little memory by default for an agent

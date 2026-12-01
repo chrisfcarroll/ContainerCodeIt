@@ -2429,6 +2429,35 @@ assert_contains "code-it-add-toolchain forwards --agent" "$out" "--agent claude"
 assert_contains "code-it-add-toolchain forwards --image" "$out" "--image my-img"
 
 # ---------------------------------------------------------------------------
+echo "30. Optional host git"
+nogitbin="$tmp/nogitbin"
+mkdir -p "$nogitbin"
+for cmd in bash sh sed grep tr uname realpath dirname basename mkdir cat touch echo awk head tail sort cut printf find rm mktemp cp env wc date sleep; do
+    src=$(command -v "$cmd" 2>/dev/null) && ln -s "$src" "$nogitbin/$cmd"
+done
+out=$(GIT_AUTHOR_NAME= GIT_COMMITTER_NAME= GIT_AUTHOR_EMAIL= PATH="$stub_docker:$nogitbin" "$code_it" "${common_args[@]}" 2>&1)
+assert "code-it succeeds without git on PATH" "$?"
+assert_contains "code-it without git warns about missing git identity" "$out" "Git is not installed on the host"
+assert_contains "code-it without git still prints docker run" "$out" "docker run -it --rm"
+
+out=$(GIT_AUTHOR_NAME="Jane Doe" GIT_AUTHOR_EMAIL="jane@example.com" PATH="$stub_docker:$nogitbin" "$code_it" "${common_args[@]}" 2>&1)
+assert "code-it succeeds without git when GIT_AUTHOR_* are set" "$?"
+assert_contains "code-it without git forwards GIT_AUTHOR_NAME" "$out" 'GIT_AUTHOR_NAME="Agent1 for Jane Doe"'
+assert_contains "code-it without git forwards GIT_AUTHOR_EMAIL" "$out" 'GIT_AUTHOR_EMAIL="jane@example.com"'
+[[ "$out" != *"Git is not installed"* && "$out" != *"will not be able to commit"* ]]
+assert "code-it without git emits no warning when GIT_AUTHOR_* are set" "$?"
+
+out=$(HOME="$tmp/fr-nogit-home" STUB_FIRST_BUILD_MARKER="$tmp/fr-nogit-built" PATH="$stub_docker:$nogitbin" \
+      bash "$first_run" --yes --dry-run --toolchain node --agent opencode --save-dir "$tmp/fr-nogit-save" --code-it-build "$stub_first_build" 2>&1)
+assert "code-it-first-run succeeds without git on PATH" "$?"
+
+nogit_repo="$tmp/nogit-repo"
+mkdir -p "$nogit_repo/.git"
+out=$(PATH="$stub_docker:$nogitbin" "$script_dir/code-it-add-agent.sh" cursor --repo "$nogit_repo" --code-it "$code_it" 2>&1)
+[[ "$?" -ne 0 ]]; assert "code-it-add-agent requires git on host when creating a branch" "$?"
+assert_contains "code-it-add-agent reports missing git cleanly" "$out" "Creating a branch requires Git on the host."
+
+# ---------------------------------------------------------------------------
 echo
 echo "Results: $pass passed, $fail failed"
 [[ "$fail" == "0" ]] || exit 1

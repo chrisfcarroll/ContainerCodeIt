@@ -89,12 +89,6 @@ if ($help) {
 
 $agentsDir = Join-Path $PSScriptRoot 'agents'
 
-# Git configuration and agent-state copying remain first-run's responsibility.
-if (-not (Get-Command git -EA Silent)) {
-    Write-Warning "Git command not found. Please install Git and ensure it is in your PATH."
-    exit 1
-}
-
 # Child scripts run in the same PowerShell as this script: pwsh, or Windows PowerShell
 # 5.1, which is all a new Windows machine has.
 $powershellExe = Get-CodeItPowerShellExe

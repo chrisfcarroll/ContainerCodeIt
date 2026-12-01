@@ -106,12 +106,20 @@
 
 .PARAMETER agentArgs
     Any arguments this script does not recognise are passed to the coding agent verbatim,
-    e.g. `.\Code-It.ps1 -c --continue --model opus`. PowerShell has no usable `--`
-    end-of-parameters token for scripts, so unlike code-it.sh no separator is needed -
-    and none works. A short agent flag that PowerShell reads as one of this script's own
-    parameters (`-p` matches several of this script's own parameters, like -prompt and
-    -packageCaches) is rejected before the script
-    runs: spell it in full, `--print`, or pass it as `-agentArgs '-p','...'`.
+    e.g. `.\Code-It.ps1 -c --continue --model opus`. To pass a short flag that collides
+    with one of this script's own parameters (such as `-c`, `-o`, `-a`, or ambiguous `-p`),
+    put `--` before it in PowerShell:
+        .\Code-It.ps1 -agent agy -- -c
+    PowerShell's `--` end-of-parameters token stops parameter binding so everything after it
+    passes through to the agent (note: `--` works in interactive PowerShell and scripts, but
+    not when invoked via `pwsh -File`, which bypasses PowerShell's parser). Alternatively,
+    spell out the long form (`--continue`, `--print`) or pass quoted values to `-agentArgs`
+    (which also supports tab completion):
+        .\Code-It.ps1 -agent agy -agentArgs '-c'
+    Under `pwsh -File`, use colon syntax (`-agentArgs:-c`) so PowerShell does not parse `-c`
+    as `-claude`.
+    Note: PowerShell strips `--` before the script runs, so a leading bare word (not starting
+    with `-`) after `--` is still treated as the opening prompt unless `-prompt` is given.
     See https://code.claude.com/docs/en/cli-reference and https://opencode.ai/v2/docs/cli/
 
 .PARAMETER locale
@@ -189,6 +197,11 @@
 .EXAMPLE
     .\Code-It.ps1 -c --continue --model opus
     Passes those flags straight through to Claude Code.
+
+.EXAMPLE
+    .\Code-It.ps1 -agent agy -- -c
+    Passes `-c` to Antigravity CLI instead of selecting `-claude`. Under `pwsh -File`,
+    use `-agentArgs:-c` instead.
 
 .NOTES
     - Defaults saved by Code-It-Defaults.ps1 fill in whatever the command line does
@@ -322,9 +335,9 @@ if ($listAgents -or $listToolchains) {
 # Resolve which agent to run: -c / -o / -agy are shortcuts, else -agent NAME, else the agent
 # saved by Code-It-Defaults.ps1 (Spec 15), else opencode. Explicit options beat the
 # saved default. -noAgent runs a plain zsh, so no agent is resolved or loaded.
-$shortcutCount = ([int][bool]$claude) + ([int][bool]$opencode) + ([int][bool]$agy)
-if ($shortcutCount -gt 1) {
-    Write-Warning "Specify only one of -claude, -opencode or -agy."
+$agentFlagCount = [int][bool]$claude + [int][bool]$opencode + [int][bool]$agy + [int]$PSBoundParameters.ContainsKey('agent')
+if ($agentFlagCount -gt 1) {
+    Write-Warning "Specify only one of -claude (-c), -opencode (-o), -agy, or -agent (-a). To pass a flag like -c to the agent, put -- before it (e.g. -agent agy -- -c) or use -agentArgs '-c'."
     exit 1
 }
 if ($noAgent) {
@@ -560,12 +573,6 @@ if (-not $PSBoundParameters.ContainsKey('toolchain') -and -not $PSBoundParameter
 $containerArgs = if ($runtime -eq "container") { @('--memory', '3g') } else { @() }
 
 
-# Ensure required commands
-if (-not (Get-Command git -EA Silent)) {
-    Write-Warning "Git command not found. Please install Git and ensure it is in your PATH."
-    exit 1
-}
-
 # Ensure required paths exist
 if (-not $WorkDirToMount -or -not (Test-Path -Path $WorkDirToMount -PathType Container -EA Silent)) {
     Write-Warning "WorkDirToMount directory does not exist: $WorkDirToMount.
@@ -715,13 +722,21 @@ if ($imageAgents) {
 
 # Git author info
 $agentNameLower = $agentName.ToLower()
-$onBehalfOf = $env:GIT_AUTHOR_NAME,$env:GIT_COMMITTER_NAME,"$(git -C $WorkDirToMount config --get user.name)" | Where-Object { $_ } | Select-Object -First 1
+$hasGit = [bool](Get-Command git -EA Silent)
+$gitConfigName  = if ($hasGit) { "$(git -C $WorkDirToMount config --get user.name 2>$null)" } else { "" }
+$gitConfigEmail = if ($hasGit) { "$(git -C $WorkDirToMount config --get user.email 2>$null)" } else { "" }
+$onBehalfOf = $env:GIT_AUTHOR_NAME,$env:GIT_COMMITTER_NAME,$gitConfigName | Where-Object { $_ } | Select-Object -First 1
 $onBehalfOf = $onBehalfOf -replace '^(\S+ for )+', ''
 $gitAuthorName = "$agentName for $onBehalfOf"
-$gitAuthorEmail = $env:GIT_AUTHOR_EMAIL,"$(git -C $WorkDirToMount config --get user.email)" | Where-Object { $_ } | Select-Object -First 1
+$gitAuthorEmail = $env:GIT_AUTHOR_EMAIL,$gitConfigEmail | Where-Object { $_ } | Select-Object -First 1
 if (-not $onBehalfOf -or -not $gitAuthorEmail) {
-    Write-Warning "No git user.name or user.email found for $WorkDirToMount. The agent will not be able to commit.
+    if ($hasGit) {
+        Write-Warning "No git user.name or user.email found for $WorkDirToMount. The agent will not be able to commit.
     Set them with: git config --global user.name 'Your Name' ; git config --global user.email you@example.com"
+    } else {
+        Write-Warning "Git is not installed on the host and GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL are not set. The agent will not be able to commit.
+    Install Git (and set user.name/user.email), or set GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL."
+    }
 }
 
 # Locate the host package caches and mount the ones for the enabled package repos

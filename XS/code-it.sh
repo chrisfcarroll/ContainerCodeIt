@@ -202,8 +202,8 @@ if [[ "$build" == true ]] || ! "$runtime" image inspect "$image" >/dev/null 2>&1
     run "$runtime" build -t "$image" "$build_context"
 fi
 
-user=${GIT_AUTHOR_NAME:-$(git config --get user.name || true)}
-email=${GIT_AUTHOR_EMAIL:-$(git config --get user.email || true)}
+user=${GIT_AUTHOR_NAME:-$(command -v git >/dev/null 2>&1 && git config --get user.name 2>/dev/null || true)}
+email=${GIT_AUTHOR_EMAIL:-$(command -v git >/dev/null 2>&1 && git config --get user.email 2>/dev/null || true)}
 
 cmd=("$runtime" run -it --rm)
 # Apple's container gives too little memory by default for an agent

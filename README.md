@@ -12,37 +12,32 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 ## Prerequisites
 
-- Docker, Apple Containers (macOS), or Windows WSL containers (`wslc`)
-- bash, PowerShell, or `pwsh`
-- Git
+- Apple Containers, or Windows WSL containers, or Docker, or compatible.
+- bash, PowerShell, or pwsh
+- Git is assumed but not required *(for instance, your `user.name`/`user.email` are forwarded to the container)*
 
 **Windows notes:**
-- Allow local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-- For `wslc`, install WSL 2.9.3+ (`wsl --update`, verify with `wslc version`).
+- Permit local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+- WSL containers require WSL 2.9.3+ (`wsl --update` and verify with `wslc version`).
 
 ## Quick start
 
 `code-it` mounts the current directory (`.`) as the agent's workspace, so run it from your project directory (or pass `--work-dir` / `-workDir`):
 
 ```bash
-cd ~/my-project
-/path/to/ContainerCodeIt/code-it.sh
-```
-
-```powershell
-Set-Location ~/my-project
-/path/to/ContainerCodeIt/Code-It.ps1
+/path/to/ContainerCodeIt/code-it.sh  # bash
+/path/to/ContainerCodeIt/Code-It.ps1 # PowerShell/pwsh
 ```
 
 For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc`, `~/.zshrc`, or PowerShell `$PROFILE`).
 
-**On first run**, `code-it` checks for Git, asks for your preferred container runtime, toolchains, and agents, optionally copies your existing host logins into `~/.config/code-it`, configures each agent to skip permission prompts, and builds the image.
+**On first run**, `code-it` asks for your preferred container runtime, toolchains, and agents, optionally copies your existing host logins into `~/.config/code-it`, configures each agent to skip permission prompts, and builds the image.
 
 **Inside the container:**
 - The container runs your agent inside `tmux` alongside a `zsh` shell (with git aliases like `gs`, `gco`, `glog`). Press `Ctrl-B S` and use the arrow keys to switch between the agent and the shell.
-- Exit most agents with `Ctrl-C` or `Ctrl-D` twice (or `Ctrl-D` in the shell). If an interactive agent fails, its error stays on screen until you press Enter unless you pass `--no-wait` (`-noWait`).
+- Exit most agents with `Ctrl-C` or `Ctrl-D` twice. If an interactive agent fails, its error stays on screen until you press Enter unless you pass `--no-wait` (`-noWait`).
 
-> **Want something minimal?** If you are comfortable maintaining your own Dockerfile, see [the XS version](XS/README.md) — a much smaller, human-verifiable codebase.
+> Are you both appropriately paranoid and also comfortable maintaining your own Dockerfile? You may prefer [the XS version](XS/README.md) — a much smaller, human-verifiable codebase.
 
 ## Commands at a glance
 
@@ -77,7 +72,8 @@ Only the selected agent's state (under `~/.config/code-it`) and your working dir
 # One-shot headless run (no TTY; output can be piped, exits with the agent's exit code)
 ./code-it.sh -o --headless "summarise the last 10 commits" > summary.txt
 
-# Pass flags through to the agent after -- (in PowerShell, unrecognised args pass through directly)
+# Pass flags through to the agent after -- (works in bash and interactive PowerShell;
+# in PowerShell, unrecognised --flags also pass through directly, or use -agentArgs '-c')
 ./claude-it.sh -- --continue --model opus
 ```
 

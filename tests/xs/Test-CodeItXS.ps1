@@ -286,6 +286,24 @@ $out = Run-XS '& $x'
 Assert-Contains "the author is the agent on the user's behalf" $out "[GIT_AUTHOR_NAME=Agent1 for Ada L]"
 Assert-Contains "the committer is too" $out "[GIT_COMMITTER_NAME=Agent1 for Ada L]"
 Assert-Contains "the user's email is used" $out "[GIT_COMMITTER_EMAIL=ada@example.com]"
+if ($onWindows) {
+    $nogitPath = "$tmp/stub-docker$sep$env:SystemRoot\System32"
+} else {
+    $nogitBin = Join-Path $tmp 'nogitbin'
+    $null = New-Item -ItemType Directory -Force -Path $nogitBin
+    foreach ($cmd in @('sh', 'uname', 'pwsh')) {
+        $src = (Get-Command $cmd -EA Ignore).Source
+        if ($src) { $null = New-Item -ItemType SymbolicLink -Path (Join-Path $nogitBin $cmd) -Target $src -EA Ignore }
+    }
+    $nogitPath = "$tmp/stub-docker$sep$nogitBin"
+}
+$out = Run-XS '$ErrorActionPreference = "Stop"; & $x' 'n' @{ PATH = $nogitPath; GIT_AUTHOR_NAME = $null; GIT_AUTHOR_EMAIL = $null }
+Assert-NotContains "missing host git emits no command-not-found error" $out "not recognized"
+Assert-Contains "missing host git still runs container" $out "STUB-docker [run]"
+$out = Run-XS '$ErrorActionPreference = "Stop"; & $x' 'n' @{ PATH = $nogitPath; GIT_AUTHOR_NAME = 'Ada L'; GIT_AUTHOR_EMAIL = 'ada@example.com' }
+Assert-NotContains "missing host git with GIT_AUTHOR_* emits no error" $out "not recognized"
+Assert-Contains "missing host git forwards GIT_AUTHOR_NAME" $out "[GIT_AUTHOR_NAME=Agent1 for Ada L]"
+Assert-Contains "missing host git forwards GIT_AUTHOR_EMAIL" $out "[GIT_AUTHOR_EMAIL=ada@example.com]"
 
 # ---------------------------------------------------------------------------
 "Dockerfile"
