@@ -14,7 +14,7 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 - Apple Containers, or Windows WSL containers, or Docker, or compatible.
 - bash, PowerShell, or pwsh
-- Git *(optional — used to forward your `user.name`/`user.email` for commits and by the branch-creating helpers)*
+- Git is assumed but not required *(for instance, your `user.name`/`user.email` are forwarded to the container)*
 
 **Windows notes:**
 - Permit local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
