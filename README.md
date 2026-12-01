@@ -18,15 +18,15 @@ Your agents get work done by having only a mounted directory, typically one cont
 
 **Windows notes:**
 - Permit local PowerShell scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-- WSL containers requires WSL 2.9.3+ (`wsl --update` and verify with `wslc version`).
+- WSL containers require WSL 2.9.3+ (`wsl --update` and verify with `wslc version`).
 
 ## Quick start
 
 `code-it` mounts the current directory (`.`) as the agent's workspace, so run it from your project directory (or pass `--work-dir` / `-workDir`):
 
 ```bash
-/path/to/ContainerCodeIt/code-it.sh # bash
-/path/to/ContainerCodeIt/code-it.ps1  # Powershell/pwsh
+/path/to/ContainerCodeIt/code-it.sh  # bash
+/path/to/ContainerCodeIt/Code-It.ps1 # PowerShell/pwsh
 ```
 
 For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc`, `~/.zshrc`, or PowerShell `$PROFILE`).

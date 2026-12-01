@@ -159,7 +159,9 @@ function Invoke-Doctor([string[]]$doctorArgs, [hashtable]$vars = @{}, [string]$r
         Set-Content -Path $tty -Value '' -NoNewline
         Set-Content -Path $log -Value '' -NoNewline
         Set-Content -Path $clipboard -Value 'precious' -NoNewline
-        $out = & $pwshExe -NoProfile -File $doctor -runtime $runtime -saveDir $saveDir @doctorArgs 2>&1 | Out-String
+        # Pipe $null so stdin is redirected even when this suite runs attached to a TTY
+        # (matches test-code-it-doctor.sh's `< /dev/null` and prevents hanging on Read-Host).
+        $out = $null | & $pwshExe -NoProfile -File $doctor -runtime $runtime -saveDir $saveDir @doctorArgs 2>&1 | Out-String
         return @{ out = $out; code = $LASTEXITCODE }
     } finally {
         foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
