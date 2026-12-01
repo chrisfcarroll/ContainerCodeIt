@@ -284,6 +284,9 @@ $r = Invoke-Scenario "& '$codeIt' -c -dryRun -WorkDirToMount '$scriptDir' -saveD
 Assert-Contains "-claude launches claude" $r.out 'CODE_AGENT="claude"'
 Assert-Contains "claude's state is mounted" $r.out '.claude'
 
+$r = Invoke-Scenario "& '$codeIt' -agy -dryRun -WorkDirToMount '$scriptDir' -saveDir '$d'" $stubPath
+Assert-Contains "-agy beats the saved agent" $r.out 'CODE_AGENT="antigravity-cli"'
+
 $r = Invoke-Scenario "& '$codeIt' -toolchain dotnet -dryRun -WorkDirToMount '$scriptDir' -saveDir '$d'" $stubPath
 Assert "-toolchain beats the saved default" (-not $r.out.Contains('saved default toolchain'))
 Assert-Contains "-toolchain derives the image" $r.out 'code-it-alpine-dotnet'

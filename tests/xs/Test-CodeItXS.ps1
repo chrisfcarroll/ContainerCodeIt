@@ -162,11 +162,16 @@ Assert-Contains "agy's shared harness state is mounted" $out "/.gemini/antigravi
 Assert-Contains "agy's shared config is mounted" $out "/.gemini/config:/home/agent1/.gemini/config]"
 $out = Run-XS '& $x -a antigravity-cli'
 Assert-Contains "-a antigravity-cli runs agy, its command" $out "[CODE_AGENT=agy]"
+$out = Run-XS '& $x -agy'
+Assert-Contains "-agy runs agy" $out "[CODE_AGENT=agy]"
+Assert-Contains "-agy mounts agy's CLI state" $out "/.gemini/antigravity-cli:/home/agent1/.gemini/antigravity-cli]"
 $out = Run-XS '& $x -zsh'
 Assert-Contains "-zsh runs zsh" $out "[CODE_AGENT=zsh]"
 Assert-NotContains "-zsh mounts no agent state" $out "/home/agent1/"
 $out = Run-XS '& $x -zsh -c; "rc=$LASTEXITCODE"'
 Assert-Contains "-zsh combined with -c fails" $out "rc=1"
+$out = Run-XS '& $x -zsh -agy; "rc=$LASTEXITCODE"'
+Assert-Contains "-zsh combined with -agy fails" $out "rc=1"
 $out = Run-XS '& $x -zsh ''hello''; "rc=$LASTEXITCODE"'
 Assert-Contains "-zsh with a prompt fails" $out "rc=1"
 $out = Run-XS '& $x -a cursor; "rc=$LASTEXITCODE"'
@@ -192,6 +197,8 @@ $out = Run-XS '& $x -c ''fix the tests'' --model m'
 Assert-Contains "a prompt goes first to claude as is" $out "[code-it-xs] [fix the tests] [--model] [m]"
 $out = Run-XS '& $x -a agy ''fix the tests'' --mode auto'
 Assert-Contains "a prompt opens agy with -i after agent flags" $out "[code-it-xs] [--mode] [auto] [-i] [fix the tests]"
+$out = Run-XS '& $x -agy ''fix the tests'' --mode auto'
+Assert-Contains "a prompt with -agy opens agy with -i after agent flags" $out "[code-it-xs] [--mode] [auto] [-i] [fix the tests]"
 $out = Run-XS '& $x --model m'
 Assert-NotContains "a leading option is not a prompt" $out "--prompt"
 

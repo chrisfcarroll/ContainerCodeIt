@@ -71,11 +71,12 @@ $codeItCommands = @(
 Register-ArgumentCompleter -CommandName $codeItCommands -ParameterName agentArgs -ScriptBlock {
     param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
 
-    # Which agent's flags to offer: the alias script chooses it, -claude/-opencode wins
+    # Which agent's flags to offer: the alias script chooses it, -claude/-opencode/-agy wins
     $agent = if ("$commandName" -like '*Claude-It*') { 'claude' } else { 'opencode' }
     if ($fakeBoundParameters.ContainsKey('agent') -and $fakeBoundParameters['agent']) { $agent = "$($fakeBoundParameters['agent'])" }
     if ($fakeBoundParameters.ContainsKey('claude'))   { $agent = 'claude' }
     if ($fakeBoundParameters.ContainsKey('opencode')) { $agent = 'opencode' }
+    if ($fakeBoundParameters.ContainsKey('agy'))      { $agent = 'antigravity-cli' }
     # The agents' aliases, as their configs' AGENT_ALIASES declare them
     $agent = switch ($agent) { 'agy' { 'antigravity-cli' } 'oc' { 'opencode' } default { $agent } }
 

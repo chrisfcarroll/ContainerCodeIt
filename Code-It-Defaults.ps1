@@ -86,7 +86,7 @@
     by piping lines to pwsh; a blank answer keeps the current value.
 
     Code-It (or Code-It.ps1) uses the saved defaults whenever its own options do
-    not say: -agent/-claude/-opencode wins over the saved agent, and -toolchain and
+    not say: -agent/-claude/-opencode/-agy wins over the saved agent, and -toolchain and
     -image win over the saved toolchain, which in turn beats the remembered-image
     heuristic.
 #>

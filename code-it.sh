@@ -31,6 +31,7 @@
 #                            code-it-defaults.
 #   --opencode, -o           Shortcut for --agent opencode.
 #   --claude, -c             Shortcut for --agent claude.
+#   --agy                    Shortcut for --agent agy.
 #   --no-agent, --zsh        Run a plain interactive zsh instead of a coding agent:
 #                            no agent state is mounted and no login is needed. A
 #                            prompt or --headless would have no agent to run it,
@@ -310,6 +311,11 @@ while [[ $# -gt 0 ]]; do
             agent_explicit=true
             shift
             ;;
+        --agy)
+            code_agent="antigravity-cli"
+            agent_explicit=true
+            shift
+            ;;
         --no-agent|--zsh)
             no_agent=true
             shift
@@ -459,7 +465,7 @@ done
 # --no-agent runs a plain zsh: a prompt, --headless, or an agent selection is an error
 if [[ "$no_agent" == true ]]; then
     if [[ "$agent_explicit" == true ]]; then
-        echo "Warning: --no-agent runs a plain zsh shell; do not combine it with --claude, --opencode or --agent." >&2
+        echo "Warning: --no-agent runs a plain zsh shell; do not combine it with --claude, --opencode, --agy or --agent." >&2
         exit 1
     fi
     if [[ "$prompt_set" == true ]]; then

@@ -6,6 +6,7 @@
 #
 #   -o, --opencode        Run OpenCode (the default)
 #   -c, --claude          Run Claude Code
+#   --agy                 Run Antigravity CLI (once its snippet is added)
 #   -a, --agent NAME      Run agent NAME, e.g. codex or agy once its snippet is added
 #   --zsh                 Run zsh instead of an agent
 #   -w, --work-dir DIR    The host directory the agent can see. Default: .
@@ -49,6 +50,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -o|--opencode) agent=opencode; agent_set=true ;;
         -c|--claude)   agent=claude; agent_set=true ;;
+        --agy)         agent=agy; agent_set=true ;;
         -a|--agent)    agent=${2:?"$1 needs a value"}; agent_set=true; shift ;;
         --zsh)         zsh_flag=true ;;
         -w|--work-dir) work_dir=${2:?"$1 needs a value"}; shift ;;
@@ -71,7 +73,7 @@ done
 
 if [[ "$zsh_flag" == true ]]; then
     if [[ "$agent_set" == true ]]; then
-        echo "--zsh runs a plain shell; do not combine it with -o, -c or -a" >&2; exit 1
+        echo "--zsh runs a plain shell; do not combine it with -o, -c, --agy or -a" >&2; exit 1
     fi
     if [[ -n "$prompt" ]]; then
         echo "--zsh runs a plain shell; there is no agent to give a prompt to" >&2; exit 1

@@ -70,7 +70,8 @@ Only the selected agent's state (under `~/.config/code-it`) and your working dir
 ```bash
 ./code-it.sh --list-agents                              # installed + available agents
 ./code-it.sh -c "explain this repo"                     # Claude Code with opening prompt
-./code-it.sh --agent codex                              # OpenAI Codex (also: --agent agy / oc)
+./code-it.sh --agy                                      # Antigravity CLI (shortcut for --agent agy)
+./code-it.sh --agent codex                              # OpenAI Codex (aliases: agy, oc)
 ./code-it.sh --no-agent                                 # plain zsh shell, no agent state mounted
 
 # One-shot headless run (no TTY; output can be piped, exits with the agent's exit code)

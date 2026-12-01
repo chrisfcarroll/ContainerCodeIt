@@ -354,6 +354,9 @@ assert_contains "--opencode beats the saved agent" "$out" 'CODE_AGENT="opencode"
 out=$(launched --save-dir "$d" -c 2>&1)
 assert_contains "--claude launches claude" "$out" 'CODE_AGENT="claude"'
 
+out=$(launched --save-dir "$d" --agy 2>&1)
+assert_contains "--agy beats the saved agent" "$out" 'CODE_AGENT="antigravity-cli"'
+
 out=$(launched --save-dir "$d" --toolchain dotnet 2>&1)
 [[ "$out" != *"saved default toolchain"* ]]; assert "--toolchain beats the saved default" "$?"
 assert_contains "--toolchain derives the image" "$out" "code-it-alpine-dotnet"

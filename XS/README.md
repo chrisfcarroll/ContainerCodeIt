@@ -61,6 +61,7 @@ containers do not clash over `service.json`).
 |---|---|---|---|
 | `--opencode`, `-o` | `-opencode`, `-o` | on | Run OpenCode |
 | `--claude`, `-c` | `-claude`, `-c` | off | Run Claude Code |
+| `--agy` | `-agy` | off | Run Antigravity CLI (once its snippet is in the Dockerfile) |
 | `--agent`, `-a NAME` | `-agent`, `-a NAME` | `opencode` | Run agent NAME, e.g. `codex` or `agy` (Antigravity CLI; `antigravity-cli` also works) once its snippet is in the Dockerfile |
 | `--zsh` | `-zsh` | off | Run zsh instead of an agent |
 | `--work-dir`, `-w DIR` | `-workDir`, `-w DIR` | `.` | The one host directory the agent can see, mounted at `/work/<parent>/<name>` so it keeps its name |

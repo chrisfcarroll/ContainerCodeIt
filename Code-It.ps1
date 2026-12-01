@@ -66,10 +66,13 @@
 .PARAMETER claude
     Shortcut for -agent claude. Alias: -c
 
+.PARAMETER agy
+    Shortcut for -agent agy.
+
 .PARAMETER noAgent
     Runs a plain interactive zsh instead of a coding agent: no agent state is mounted
     and no login is needed. A prompt or -headless would have no agent to run it, and
-    combining it with -claude, -opencode or -agent is an error. Alias: -zsh
+    combining it with -claude, -opencode, -agy or -agent is an error. Alias: -zsh
 
 .PARAMETER saveDir
     Host directory for storing agent configuration and state volumes. Created if missing.
@@ -189,7 +192,7 @@
 
 .NOTES
     - Defaults saved by Code-It-Defaults.ps1 fill in whatever the command line does
-      not say: the agent (-agent/-claude/-opencode win over the default) and the
+      not say: the agent (-agent/-claude/-opencode/-agy win over the default) and the
       toolchain (-toolchain and -image win over it; the default beats the
       remembered-image heuristic), -trustWorkDir and -runtime. Each agent's model comes from its own
       configuration under the save dir; run Code-It-Defaults.ps1 to set it there.
@@ -256,6 +259,7 @@ param (
     [switch]$claude         = $false,
     [Alias('o')]
     [switch]$opencode       = $false,
+    [switch]$agy            = $false,
     [Alias('zsh')]
     [switch]$noAgent        = $false,
     [Alias('a')]
@@ -315,21 +319,22 @@ if ($listAgents -or $listToolchains) {
     exit $LASTEXITCODE
 }
 
-# Resolve which agent to run: -c / -o are shortcuts, else -agent NAME, else the agent
+# Resolve which agent to run: -c / -o / -agy are shortcuts, else -agent NAME, else the agent
 # saved by Code-It-Defaults.ps1 (Spec 15), else opencode. Explicit options beat the
 # saved default. -noAgent runs a plain zsh, so no agent is resolved or loaded.
-if ($claude -and $opencode) {
-    Write-Warning "Specify only one of -claude or -opencode."
+$shortcutCount = ([int][bool]$claude) + ([int][bool]$opencode) + ([int][bool]$agy)
+if ($shortcutCount -gt 1) {
+    Write-Warning "Specify only one of -claude, -opencode or -agy."
     exit 1
 }
 if ($noAgent) {
-    if ($claude -or $opencode -or $PSBoundParameters.ContainsKey('agent')) {
-        Write-Warning "-noAgent runs a plain zsh shell; do not combine it with -claude, -opencode or -agent."
+    if ($claude -or $opencode -or $agy -or $PSBoundParameters.ContainsKey('agent')) {
+        Write-Warning "-noAgent runs a plain zsh shell; do not combine it with -claude, -opencode, -agy or -agent."
         exit 1
     }
     $codeAgent = ""
 } else {
-    $codeAgent = if ($claude) { "claude" } elseif ($opencode) { "opencode" } elseif ($agent) { $agent } else { "" }
+    $codeAgent = if ($claude) { "claude" } elseif ($opencode) { "opencode" } elseif ($agy) { "antigravity-cli" } elseif ($agent) { $agent } else { "" }
     if (-not $codeAgent) {
         $savedAgent = Get-CodeItDefault (Join-Path $saveDir 'defaults') 'default-agent'
         if ($savedAgent) {

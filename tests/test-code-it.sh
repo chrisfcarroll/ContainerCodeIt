@@ -189,6 +189,7 @@ assert "--help exit code" "$?"
 assert_contains "--help shows usage" "$out" "Usage:"
 assert_contains "--help documents -c" "$out" "--claude, -c"
 assert_contains "--help documents -o" "$out" "--opencode, -o"
+assert_contains "--help documents --agy" "$out" "--agy"
 assert_contains "--help documents --prompt" "$out" "--prompt, -p TEXT"
 assert_contains "--help documents --headless" "$out" "--headless"
 assert_contains "--help documents the -- separator" "$out" "-- AGENT-ARGS..."
@@ -312,6 +313,13 @@ assert_contains "--list-agents shows opencode's alias" "$out" "-o (aliases: oc)"
 # The agents' aliases select them as their own names do
 out=$(PATH="$stub_docker:$PATH" "$code_it" --agent agy "${common_args[@]}")
 assert_contains "--agent agy selects antigravity-cli" "$out" 'CODE_AGENT="antigravity-cli"'
+out=$(PATH="$stub_docker:$PATH" "$code_it" --agy "${common_args[@]}")
+assert_contains "--agy selects antigravity-cli" "$out" 'CODE_AGENT="antigravity-cli"'
+assert_contains "--agy mounts antigravity-cli state" "$out" "$save/.gemini/antigravity-cli:/home/agent1/.gemini/antigravity-cli"
+case "$out" in
+    *"/home/agent1/.claude"*|*"/home/agent1/.config/opencode"*) assert "--agy mounts no other agent's state" 1 ;;
+    *)                                                          assert "--agy mounts no other agent's state" 0 ;;
+esac
 out=$(PATH="$stub_docker:$PATH" "$code_it" -a oc "${common_args[@]}")
 assert_contains "-a oc selects opencode" "$out" 'CODE_AGENT="opencode"'
 out=$(PATH="$stub_docker:$PATH" "$code_it" --agent nosuchagent "${common_args[@]}" 2>&1)
@@ -330,6 +338,8 @@ assert "opencode-it.sh exit code" "$?"
 assert_contains "opencode-it.sh selects opencode" "$out" 'CODE_AGENT="opencode"'
 out=$(PATH="$stub_docker:$PATH" "$script_dir/claude-it.sh" -o "${common_args[@]}")
 assert_contains "claude-it.sh: later -o wins over the alias" "$out" 'CODE_AGENT="opencode"'
+out=$(PATH="$stub_docker:$PATH" "$script_dir/claude-it.sh" --agy "${common_args[@]}")
+assert_contains "claude-it.sh: later --agy wins over the alias" "$out" 'CODE_AGENT="antigravity-cli"'
 
 # ---------------------------------------------------------------------------
 echo "7. Runtime detection"
@@ -1323,6 +1333,8 @@ out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --claude "${common_args[@]
 [[ "$?" != "0" ]]; assert "--no-agent with --claude fails" "$?"
 out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --opencode "${common_args[@]}" 2>&1)
 [[ "$?" != "0" ]]; assert "--no-agent with --opencode fails" "$?"
+out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --agy "${common_args[@]}" 2>&1)
+[[ "$?" != "0" ]]; assert "--no-agent with --agy fails" "$?"
 out=$(PATH="$stub_docker:$PATH" "$code_it" --no-agent --agent codex "${common_args[@]}" 2>&1)
 [[ "$?" != "0" ]]; assert "--no-agent with --agent fails" "$?"
 
@@ -1351,6 +1363,8 @@ completions_out=$(
     echo "CODEX:$(comp ./code-it.sh --agent codex -- --mo | tr '\n' ' ')"
     echo "AGY:$(comp ./code-it.sh --agent antigravity-cli -- --mo | tr '\n' ' ')"
     echo "AGYALIAS:$(comp ./code-it.sh --agent agy -- --mo | tr '\n' ' ')"
+    echo "AGYOPT:$(comp ./code-it.sh --agy | tr '\n' ' ')"
+    echo "AGYFLAG:$(comp ./code-it.sh --agy -- --mo | tr '\n' ' ')"
     echo "OCALIAS:$(comp ./code-it.sh -a oc -- --se | tr '\n' ' ')"
     echo "AGENTCOMP:$(comp ./code-it.sh --agent '' | tr '\n' ' ')"
     echo "NOAGENT:$(comp ./code-it.sh --no- | tr '\n' ' ')"
@@ -1373,6 +1387,8 @@ assert_contains "opencode-it.sh completes opencode (v2) flags after --" "$comple
 assert_contains "codex completes its flags after --" "$completions_out" "CODEX:--model"
 assert_contains "antigravity-cli completes its flags after --" "$completions_out" "AGY:--mode"
 assert_contains "--agent agy completes antigravity-cli's flags after --" "$completions_out" "AGYALIAS:--mode"
+assert_contains "completes --agy launcher option" "$completions_out" "AGYOPT:--agy"
+assert_contains "--agy completes antigravity-cli's flags after --" "$completions_out" "AGYFLAG:--mode"
 assert_contains "-a oc completes opencode's flags after --" "$completions_out" "OCALIAS:--server"
 
 # ---------------------------------------------------------------------------

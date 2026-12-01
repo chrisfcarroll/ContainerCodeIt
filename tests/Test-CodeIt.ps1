@@ -438,6 +438,10 @@ Assert-Contains "-listAgents shows opencode's alias" $r.out '-o (aliases: oc)'
 # The agents' aliases select them as their own names do
 $r = Invoke-Scenario $codeIt (@('-agent','agy') + $commonArgs) $stubPath
 Assert-Contains "-agent agy selects antigravity-cli" $r.out 'CODE_AGENT="antigravity-cli"'
+$r = Invoke-Scenario $codeIt (@('-agy') + $commonArgs) $stubPath
+Assert-Contains "-agy selects antigravity-cli" $r.out 'CODE_AGENT="antigravity-cli"'
+Assert-Contains "-agy mounts antigravity-cli state" $r.out "$save/.gemini/antigravity-cli:/home/agent1/.gemini/antigravity-cli"
+Assert "-agy mounts no other agent's state" (-not ($r.out.Contains('/home/agent1/.claude') -or $r.out.Contains('/home/agent1/.config/opencode')))
 $r = Invoke-Scenario $codeIt (@('-a','oc') + $commonArgs) $stubPath
 Assert-Contains "-a oc selects opencode" $r.out 'CODE_AGENT="opencode"'
 $r = Invoke-Scenario $codeIt (@('-agent','nosuchagent') + $commonArgs) $stubPath
@@ -447,6 +451,10 @@ Assert-Contains "the agent list includes a short flag" $r.out '  opencode       
 Assert-Contains "unknown agent explains code-it-add-agent" $r.out 'code-it-add-agent NAME adds a new one, if the agent has a recognised internet presence'
 $r = Invoke-Scenario $codeIt (@('-c','-o') + $commonArgs) $stubPath
 Assert "-c and -o together fails" ($r.code -ne 0)
+$r = Invoke-Scenario $codeIt (@('-c','-agy') + $commonArgs) $stubPath
+Assert "-c and -agy together fails" ($r.code -ne 0)
+$r = Invoke-Scenario $codeIt (@('-o','-agy') + $commonArgs) $stubPath
+Assert "-o and -agy together fails" ($r.code -ne 0)
 
 # ---------------------------------------------------------------------------
 "5. Alias scripts"
@@ -1377,6 +1385,8 @@ $r = Invoke-Scenario $codeIt (@('-noAgent','-headless') + $commonArgs) $stubPath
 Assert "-noAgent with -headless fails" ($r.code -ne 0)
 $r = Invoke-Scenario $codeIt (@('-noAgent','-claude') + $commonArgs) $stubPath
 Assert "-noAgent with -claude fails" ($r.code -ne 0)
+$r = Invoke-Scenario $codeIt (@('-noAgent','-agy') + $commonArgs) $stubPath
+Assert "-noAgent with -agy fails" ($r.code -ne 0)
 
 # ---------------------------------------------------------------------------
 "12b. Code-It-Add-Agent.ps1"
@@ -1939,6 +1949,7 @@ $help = Get-Help $codeIt -Full | Out-String
 Assert-Contains "help documents -environment" $help '-environment'
 Assert-Contains "help documents -envFile" $help '-envFile'
 Assert-Contains "help documents -runArgs" $help '-runArgs'
+Assert-Contains "help documents -agy" $help '-agy'
 Assert-Contains "help documents the run-args file" $help '<saveDir>/run-args'
 
 # ---------------------------------------------------------------------------
@@ -1954,6 +1965,7 @@ function Complete([string]`$line) {
 "OPENCODE:" + (Complete "& '$codeIt' -agentArgs --sta")
 "CODEX:" + (Complete "& '$codeIt' -agent codex -agentArgs --mo")
 "AGYALIAS:" + (Complete "& '$codeIt' -agent agy -agentArgs --mo")
+"AGYFLAG:"  + (Complete "& '$codeIt' -agy -agentArgs --mo")
 "RUNTIME:"  + (Complete "& '$codeIt' -runtime ")
 "LOCALE:"   + (Complete "& '$codeIt' -locale ")
 "@
@@ -1963,6 +1975,7 @@ Assert-Contains "-agentArgs completes claude flags" $r.out 'CLAUDE:--model'
 Assert-Contains "-agentArgs completes opencode (v2) flags" $r.out 'OPENCODE:--standalone'
 Assert-Contains "-agent codex completes its flags" $r.out 'CODEX:--model'
 Assert-Contains "-agent agy completes antigravity-cli's flags" $r.out 'AGYALIAS:--mode'
+Assert-Contains "-agy completes antigravity-cli's flags" $r.out 'AGYFLAG:--mode'
 Assert-Contains "-runtime completes its values" $r.out 'RUNTIME:docker container wslc'
 Assert-Contains "-locale completes like-host" $r.out 'LOCALE:like-host C.UTF-8'
 

@@ -150,11 +150,16 @@ assert_contains "agy's shared config is mounted" "$out" "[$save/.gemini/config:/
 assert_not_contains "agy does not see other agents' state" "$out" "opencode:"
 out=$(run_xs -a antigravity-cli)
 assert_contains "-a antigravity-cli runs agy, its command" "$out" "[CODE_AGENT=agy]"
+out=$(run_xs --agy)
+assert_contains "--agy runs agy" "$out" "[CODE_AGENT=agy]"
+assert_contains "--agy mounts agy's CLI state" "$out" "[$save/.gemini/antigravity-cli:/home/agent1/.gemini/antigravity-cli]"
 out=$(run_xs --zsh)
 assert_contains "--zsh runs zsh" "$out" "[CODE_AGENT=zsh]"
 assert_not_contains "--zsh mounts no agent state" "$out" "/home/agent1/"
 out=$(run_xs --zsh -c); rc=$?
 assert "--zsh combined with -c fails" "$([[ $rc -ne 0 ]]; echo $?)"
+out=$(run_xs --zsh --agy); rc=$?
+assert "--zsh combined with --agy fails" "$([[ $rc -ne 0 ]]; echo $?)"
 out=$(run_xs --zsh "hello"); rc=$?
 assert "--zsh with a prompt fails" "$([[ $rc -ne 0 ]]; echo $?)"
 out=$(run_xs -a cursor); rc=$?
@@ -178,6 +183,8 @@ out=$(run_xs -c "fix the tests" -- --model m)
 assert_contains "a prompt goes first to claude as is" "$out" "[code-it-xs] [fix the tests] [--model] [m]"
 out=$(run_xs -a agy "fix the tests" -- --mode auto)
 assert_contains "a prompt opens agy with -i after agent flags" "$out" "[code-it-xs] [--mode] [auto] [-i] [fix the tests]"
+out=$(run_xs --agy "fix the tests" -- --mode auto)
+assert_contains "a prompt with --agy opens agy with -i after agent flags" "$out" "[code-it-xs] [--mode] [auto] [-i] [fix the tests]"
 out=$(run_xs "fix the tests" -c)
 assert_contains "options may follow the prompt" "$out" "[CODE_AGENT=claude]"
 out=$(run_xs fix the tests); rc=$?

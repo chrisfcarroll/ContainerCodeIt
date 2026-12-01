@@ -14,6 +14,8 @@
     Run OpenCode (the default). Alias: -o
 .PARAMETER claude
     Run Claude Code. Alias: -c
+.PARAMETER agy
+    Run Antigravity CLI (once its snippet is added).
 .PARAMETER agent
     Run agent NAME, e.g. codex or agy once its snippet is added. Alias: -a
 .PARAMETER zsh
@@ -52,6 +54,7 @@
 param (
     [Alias('o')][switch]$opencode,
     [Alias('c')][switch]$claude,
+    [switch]$agy,
     [Alias('a')][string]$agent = 'opencode',
     [switch]$zsh,
     [Alias('w')][string]$workDir = '.',
@@ -69,14 +72,15 @@ param (
 
 if ($help) { Get-Help $PSCommandPath -Full; exit 0 }
 if ($zsh) {
-    if ($claude -or $opencode -or $PSBoundParameters.ContainsKey('agent')) {
-        Write-Warning "-zsh runs a plain shell; do not combine it with -o, -c or -a"
+    if ($claude -or $opencode -or $agy -or $PSBoundParameters.ContainsKey('agent')) {
+        Write-Warning "-zsh runs a plain shell; do not combine it with -o, -c, -agy or -a"
         exit 1
     }
     $agent = 'zsh'
 } else {
     if ($claude) { $agent = 'claude' }
     if ($opencode) { $agent = 'opencode' }
+    if ($agy) { $agent = 'agy' }
 }
 $runArgs += @($agentArgs | Where-Object { $_ -like '-D:*' -or $_ -like '--D:*' } | ForEach-Object { $_ -replace '^--?D:', '' })
 $agentArgs = @($agentArgs | Where-Object { $_ -notlike '-D:*' -and $_ -notlike '--D:*' })
