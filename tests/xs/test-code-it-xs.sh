@@ -272,6 +272,18 @@ out=$(run_xs)
 assert_contains "the author is the agent on the user's behalf" "$out" "[GIT_AUTHOR_NAME=Agent1 for Ada L]"
 assert_contains "the committer is too" "$out" "[GIT_COMMITTER_NAME=Agent1 for Ada L]"
 assert_contains "the user's email is used" "$out" "[GIT_AUTHOR_EMAIL=ada@example.com] [-e] [GIT_COMMITTER_NAME=Agent1 for Ada L] [-e] [GIT_COMMITTER_EMAIL=ada@example.com]"
+nogit="$tmp/nogitbin"; mkdir -p "$nogit"
+for cmd in bash sh uname dirname basename mkdir cp mktemp rm printf tr; do
+    src=$(command -v "$cmd" 2>/dev/null) && ln -s "$src" "$nogit/$cmd"
+done
+out=$(cd "$work" && echo n | HOME="$home" PATH="$tmp/stub-docker:$nogit" GIT_AUTHOR_NAME="" GIT_AUTHOR_EMAIL="" LANG=en_GB.UTF-8 LC_ALL="" bash "$code_it" 2>&1); rc=$?
+assert "missing host git exits 0" "$rc"
+assert_not_contains "missing host git emits no command-not-found error" "$out" "command not found"
+assert_contains "missing host git still runs container" "$out" "STUB-docker [run]"
+out=$(cd "$work" && echo n | HOME="$home" PATH="$tmp/stub-docker:$nogit" GIT_AUTHOR_NAME="Ada L" GIT_AUTHOR_EMAIL="ada@example.com" LANG=en_GB.UTF-8 LC_ALL="" bash "$code_it" 2>&1); rc=$?
+assert "missing host git with GIT_AUTHOR_* exits 0" "$rc"
+assert_contains "missing host git forwards GIT_AUTHOR_NAME" "$out" "[GIT_AUTHOR_NAME=Agent1 for Ada L]"
+assert_contains "missing host git forwards GIT_AUTHOR_EMAIL" "$out" "[GIT_AUTHOR_EMAIL=ada@example.com]"
 
 # ---------------------------------------------------------------------------
 echo "Dockerfile"

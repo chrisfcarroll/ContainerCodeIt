@@ -86,12 +86,6 @@ done
 
 agents_dir="$script_dir/agents"
 
-# Git configuration and agent-state copying remain first-run's responsibility.
-if ! command -v git &>/dev/null; then
-    echo "Warning: Git command not found. Please install Git and ensure it is in your PATH." >&2
-    exit 1
-fi
-
 # The container runtime: asked, unless given, and saved as the default, so code-it,
 # code-it-build and code-it-doctor use it from now on.
 found_runtimes=$(ci_runtimes_found)
