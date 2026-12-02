@@ -54,7 +54,7 @@ For daily use, add the `ContainerCodeIt` directory to your `PATH` (in `~/.bashrc
 | - | `UseIsolatedAgentRepos.ps1` | Helper functions for a local-clone Git workflow isolated from remotes |
 | `XS/code-it.sh` | `XS/Code-It.ps1` | Minimal, self-maintained Dockerfile version ([XS README](XS/README.md)) |
 
-Run any script with `--help` (bash) or `-help` (PowerShell) for its full option list, and pass `--dry-run` (`-dryRun`) to inspect the exact container command without running it.
+Run any script with `--help` (bash) or `-help` (PowerShell) for its full option list, and pass `--dry-run` (`-dryRun`) to inspect the exact container command without running it. [docs/running.md](docs/running.md) covers saved defaults, the run-args file, what each agent mount holds, and host package caches in more detail.
 
 ## Everyday usage
 

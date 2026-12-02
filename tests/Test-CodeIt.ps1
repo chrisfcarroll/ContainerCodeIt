@@ -341,6 +341,13 @@ Assert-Contains "-help documents -agent" $r.out 'Run the agent defined in agents
 Assert-Contains "-help documents -locale" $r.out "The container's locale (its LANG)"
 Assert "-help no longer offers building" (-not $r.out.Contains('-buildImage') -and -not $r.out.Contains('-dockerfileDir'))
 Assert-Contains "-help documents the remembered toolchain default" $r.out '<saveDir>/image-history'
+Assert-Contains "-help points to -listToolchains" $r.out '-listToolchains lists them'
+Assert-Contains "-help points to docs/running.md" $r.out 'docs/running.md'
+Assert "-help has no hand-written toolchain or cache list" (-not $r.out.Contains('(alias llvm)') -and -not $r.out.Contains('Known: nuget'))
+Assert "-help does not talk about how ports used to be mapped" (-not $r.out.Contains('mapped now'))
+$buildHelp = Get-Help (Join-Path $scriptDir 'Code-It-Build.ps1') -Full | Out-String
+Assert "Code-It-Build help has no hand-written toolchain or cache list" (-not $buildHelp.Contains('(alias llvm)') -and -not $buildHelp.Contains('nuget, npm, bun'))
+Assert-Contains "Code-It-Build help points to -listPackageCaches" $buildHelp '-listPackageCaches lists them'
 foreach ($f in @('Code-It-Add-Agent.ps1','Code-It-Add-Toolchain.ps1')) {
     $help = Get-Help (Join-Path $scriptDir $f) -Full | Out-String
     Assert "help examples use PowerShell's -url: $f" (-not $help.Contains(' --url '))

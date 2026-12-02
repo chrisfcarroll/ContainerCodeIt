@@ -16,12 +16,10 @@
 #   --toolchain, -t LIST     Comma-separated toolchains to build. Default: none,
 #                            which is valid: a container with no toolchain.
 #                            --interactive asks.
-#                            Known names and aliases come from toolchains/*/config
-#                            (today: dotnet, node/js-node/ts-node, bun/js-bun/ts-bun,
-#                            python/uv, powershell/pwsh, rust, go, clang/
-#                            llvm). --stack is an alias.
+#                            Names and aliases come from toolchains/*/config;
+#                            --list-toolchains lists them. --stack is an alias.
 #   --package-caches LIST    Comma-separated package repos to support, independent of
-#                            --toolchain. Known: nuget, npm, bun.
+#                            --toolchain. --list-package-caches lists them.
 #                            Default: the repos implied by --toolchain
 #                            (dotnet->nuget, node->npm).
 #   --agent, -a LIST         Comma-separated agents to install, by name or alias (agy,

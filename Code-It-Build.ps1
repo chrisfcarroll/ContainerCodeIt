@@ -19,16 +19,15 @@
     map go.zsh reads.
 
 .PARAMETER toolchain
-    Comma-separated toolchains to build. Known: dotnet, node (aliases js-node,
-    ts-node), bun (aliases js-bun, ts-bun), python (alias uv), powershell
-    (alias pwsh), rust, go, clang (alias llvm). Alias: -stack.
+    Comma-separated toolchains to build, by name or alias, from toolchains/*/config.
+    -listToolchains lists them. Alias: -stack.
     Default: none, which is valid: a container with no toolchain. -interactive
     asks which detected toolchains to build.
 
 .PARAMETER packageCaches
-    Comma-separated package repos to support, independent of -toolchain. Known:
-    nuget, npm, bun. Default: the repos implied by -toolchain (dotnet->nuget,
-    node->npm). An explicit, empty list means no package caches.
+    Comma-separated package repos to support, independent of -toolchain.
+    -listPackageCaches lists them. Default: the repos implied by -toolchain
+    (dotnet->nuget, node->npm). An explicit, empty list means no package caches.
 
 .PARAMETER agent
     Comma-separated agents to install, by name or alias (agy, oc). Default for

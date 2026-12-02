@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 #
-# Launches an Alpine Linux container with OpenCode, Claude Code, and a parameterisable set of toolchains.
+# Launches an Alpine Linux container running a coding agent (OpenCode by default,
+# or any agent defined in agents/: Claude Code, Codex, Antigravity CLI, ...), with
+# the toolchains of your choice. Only the work dir and the selected agent's state
+# are mounted, plus read-only host package caches for the selected toolchains.
 #
 # Uses the container runtime given by --runtime, else the default saved by first-run
 # or code-it-defaults, else picks one automatically:
@@ -8,13 +11,6 @@
 # - Otherwise uses Docker if installed
 # - Otherwise, on Windows, uses WSL's own container CLI (wslc) if installed
 # - Otherwise suggests the best runtime to install for the current platform
-#
-# Creates and runs a container for development using Claude Code or OpenCode as an agent.
-# The script recognises:
-# - Volume mounts for code repositories and agent configuration
-# - Git author environment variables or config settings (name and email)
-# - Paths to preserve agent credentials, settings, and session data across container runs
-# - The host's NuGet package cache, mounted read-only as a fallback package folder
 #
 # Usage:
 #   ./code-it.sh [OPTIONS] [PROMPT] [-- AGENT-ARGS...]
@@ -114,20 +110,13 @@
 #                            recently used, or else built, code-it image. With no
 #                            SAVE-DIR or no code-it image, code-it-first-run.sh runs
 #                            instead.
-#                            Known: dotnet, node (aliases js-node, ts-node), bun
-#                            (aliases js-bun, ts-bun), python (alias uv),
-#                            powershell (alias pwsh), rust, go, clang
-#                            (alias llvm).
+#                            --list-toolchains lists the toolchains and their aliases.
 #   --package-caches LIST    Comma-separated package repos whose host cache is mounted
-#                            read-only. 
-#                            Known: nuget, npm, bun.
+#                            read-only, at the package manager's default location in
+#                            the container, if that cache exists on the host.
+#                            code-it-build.sh --list-package-caches lists them.
 #                            Default: the package repos implied by --toolchain
-#                            (dotnet->nuget, node->npm).
-#                            If the given package manager has a well-known global 
-#                            cache directory; and if that directory exists on the host 
-#                            when the script runs; then that directory will be mounted 
-#                            read-only in the virtual machine at the package manager's 
-#                            default location on Alpine Linux.
+#                            (TOOLCHAIN_PACKAGE_CACHE in toolchains/NAME/config).
 #
 #   --dry-run, -d            Print the run command without executing it or writing to the save dir.
 #   --help, -h               Show this help message.
@@ -144,7 +133,7 @@
 #
 #   ./code-it.sh --run-arg -p --run-arg 8000:3000
 #       Maps host port 8000 to the container's port 3000. No port is mapped by
-#       default; --run-arg is how ports are mapped now.
+#       default.
 #
 #   ./code-it.sh -c "explain this repo"
 #       Opens Claude Code with that opening prompt, and stays interactive.
@@ -158,57 +147,15 @@
 #
 # Notes:
 #   - Defaults saved by code-it-defaults fill in whatever the command line does not
-#     say: the agent (its options win over the default) and the toolchain (the
-#     default beats the remembered-image heuristic; --toolchain and --image win over
-#     it), --trust-work-dir and --runtime. Each agent's model comes from its own configuration under the save dir;
-#     run code-it-defaults to set it there.
-#   - The prompt and any pass-through arguments are translated into each agent's own
-#     command line, from the AGENT_CMD_* templates in agents/NAME/config: --prompt
-#     becomes `claude PROMPT` or `opencode --prompt PROMPT`, and with --headless it
-#     becomes `claude -p PROMPT` or `opencode run --standalone PROMPT`
-#   - SAVE-DIR/run-args (default ~/.config/code-it/run-args), if it exists, holds run
-#     arguments for every run, like devcontainer.json's runArgs: one argument per line,
-#     not quoted; blank lines and lines starting with # are ignored. e.g.
-#         # Behind the office proxy
-#         -e
-#         HTTPS_PROXY
-#         --dns=10.0.0.2
-#     They come before --env, --env-file and --run-arg, which come after code-it's own,
-#     so with docker a later -e of the same name wins.
-#   - Git author name and email are automatically captured from environment or git config
-#   - Volume mounts preserve the selected agent's state between container runs, so you
-#     can destroy the container and create a new one without logging in again. Only
-#     the paths in AGENT_STATE_DIRS and AGENT_STATE_FILES of agents/NAME/config are
-#     mounted, under SAVE-DIR (or SAVE-DIR/AGENT_SAVE_SUBDIR, e.g. for opencode,
-#     whose state lives under opencode-v2/)
-#   - Under Apple's container runtime (each container runs in its own VM), only one
-#     container at a time may use an agent's AGENT_EXCLUSIVE_DIRS (SQLite WAL databases
-#     cannot be shared across VMs). When another Apple container run is using them,
-#     code-it warns and mounts a copy of its own, SAVE-DIR/.code-it-instances/AGENT/N/...,
-#     with the agent's credentials (AGENT_EXCLUSIVE_CARRY) copied in. Sessions made there
-#     stay in that copy. Under Docker and wslc, containers share one Linux kernel and
-#     share agent state directly.
-#   - Alternatively, use ANTHROPIC_API_KEY (claude) or a provider API key env var (opencode)
-#     to avoid volume mounts for credentials
-#   - Host package caches are mounted read-only (never written) for the package
-#     repos in --package-caches when a cache is found, so downloads are reused:
-#       nuget: ~/.nuget/packages-host (a fallbackPackageFolder). Looked up, in order,
-#              from the NUGET_PACKAGES env var, the globalPackagesFolder setting in
-#              the user-level NuGet.Config, and the default ~/.nuget/packages
-#       npm:   ~/.npm-host, seeded into the container's own ~/.npm at startup
-#       bun:   ~/.bun-host, seeded into ~/.bun/install/cache at startup
-#
-#   What each mount preserves:
-#   ┌──────────────────────────┬────────────────────────────────────────────────────────────────┐
-#   │          Mount           │                            Contains                            │
-#   ├──────────────────────────┼────────────────────────────────────────────────────────────────┤
-#   │ ~/.claude/               │ Credentials (.credentials.json), settings, permissions, memory │
-#   ├──────────────────────────┼────────────────────────────────────────────────────────────────┤
-#   │ ~/.claude.json           │ OAuth session data, MCP configs, theme/editor preferences      │
-#   ├──────────────────────────┼────────────────────────────────────────────────────────────────┤
-#   │ ~/.config/opencode/      │ OpenCode configuration (opencode.json, etc.)                  │
-#   │ ~/.local/share/opencode/ │ OpenCode data and auth (auth.json, etc.)                       │
-#   └──────────────────────────┴────────────────────────────────────────────────────────────────┘
+#     say: the agent, the toolchain, --trust-work-dir and --runtime. Options always
+#     win over them.
+#   - SAVE-DIR/run-args (default ~/.config/code-it/run-args), if it exists, holds
+#     run arguments for every run, one per line; # lines and blank lines are ignored.
+#   - Only the selected agent's AGENT_STATE_DIRS and AGENT_STATE_FILES are mounted
+#     from SAVE-DIR, so logins and sessions persist across containers. Under Apple's
+#     container runtime, a concurrent run gets its own copy of AGENT_EXCLUSIVE_DIRS.
+#   - Git author name and email are captured from the environment or git config.
+#   - Details, including what each mount holds: docs/running.md
 
 set -euo pipefail
 

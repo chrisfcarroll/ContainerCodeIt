@@ -2,10 +2,13 @@
 
 <#
 .SYNOPSIS
-    Launches an Alpine Linux container with OpenCode, Claude Code, and a parameterisable set of toolchains.
+    Launches an Alpine Linux container running a coding agent, with the toolchains of your choice.
 
 .DESCRIPTION
-    Creates and runs a container for development using OpenCode or Claude Code as an agent.
+    Runs a coding agent (OpenCode by default, or any agent defined in agents/: Claude
+    Code, Codex, Antigravity CLI, ...) in an Alpine Linux container. Only the work dir
+    and the selected agent's state are mounted, plus read-only host package caches for
+    the selected toolchains.
 
     Uses the container runtime given by -runtime, else the default saved by
     Code-It-FirstRun.ps1 or Code-It-Defaults.ps1, else picks one automatically:
@@ -14,17 +17,9 @@
     - Otherwise, on Windows, uses WSL's own container CLI (wslc) if installed
     - Otherwise suggests the best runtime to install for the current platform
 
-    The script recognises:
-    - Volume mounts for code repositories and agent configuration
-    - Git author environment variables or config settings (name and email)
-    - Paths to preserve agent credentials, settings, and session data across container runs
-    - A parameterisable set of toolchains (dotnet, node, bun, python, powershell,
-      rust, go, clang) and package
-      caches (nuget, npm, bun), chosen with -toolchain and -packageCaches
-    - The enabled host package caches, mounted read-only
-
-    Only the chosen
-    agent's state (from agents/<name>/config) is mounted, so sessions and logins persist.
+    Toolchains and package caches are chosen with -toolchain and -packageCaches;
+    -listToolchains lists the toolchains, and Code-It-Build.ps1 -listPackageCaches
+    the package caches.
 
 .PARAMETER environment
     Environment variables to set in the container, each NAME=VALUE or a bare NAME, which
@@ -140,9 +135,8 @@
     Default: "Agent1"
 
 .PARAMETER toolchain
-    Comma-separated toolchains. Known: dotnet, node (aliases js-node, ts-node), bun
-    (aliases js-bun, ts-bun), python (alias uv), powershell (alias pwsh), rust,
-    go, clang (alias llvm). Alias: -stack.
+    Comma-separated toolchains. -listToolchains lists them and their aliases.
+    Alias: -stack.
     There is no default list. Without -toolchain, they are those of the -image given;
     else of the saved default toolchain (see Code-It-Defaults.ps1); else of the
     remembered image, the most recent in <saveDir>/image-history whose
@@ -151,14 +145,11 @@
     runs instead.
 
 .PARAMETER packageCaches
-    Comma-separated package repos whose host cache is mounted read-only. 
-    Known: nuget, npm, bun. 
-    Default: the repos implied by -toolchain (dotnet->nuget, node->npm), so not specifying 
-    this parameter is the simplest choice.
-    If the given package manager has a well-known global cache directory; and if that
-    directory exists on the host when the script runs; then that directory will be 
-    mounted read-only in the virtual machine at the package manager's default location 
-    on Alpine Linux.
+    Comma-separated package repos whose host cache is mounted read-only, at the
+    package manager's default location in the container, if that cache exists on
+    the host. Code-It-Build.ps1 -listPackageCaches lists them.
+    Default: the repos implied by -toolchain (TOOLCHAIN_PACKAGE_CACHE in
+    toolchains/<name>/config), so not specifying this parameter is the simplest choice.
 
 .PARAMETER dryRun
     Print the run command without executing it or writing to the save dir.
@@ -177,8 +168,7 @@
 
 .EXAMPLE
     .\Code-It.ps1 -runArgs '-p','8000:3000'
-    Maps host port 8000 to the container's port 3000. No port is mapped by default;
-    -runArgs is how ports are mapped now.
+    Maps host port 8000 to the container's port 3000. No port is mapped by default.
 
 .EXAMPLE
     .\Code-It.ps1 -c "explain this repo"
@@ -205,61 +195,19 @@
 
 .NOTES
     - Defaults saved by Code-It-Defaults.ps1 fill in whatever the command line does
-      not say: the agent (-agent/-claude/-opencode/-agy win over the default) and the
-      toolchain (-toolchain and -image win over it; the default beats the
-      remembered-image heuristic), -trustWorkDir and -runtime. Each agent's model comes from its own
-      configuration under the save dir; run Code-It-Defaults.ps1 to set it there.
-    - The prompt and any pass-through arguments are translated into each agent's own
-      command line, from the AGENT_CMD_* templates in agents/<name>/config: -prompt
-      becomes `claude PROMPT` or `opencode --prompt PROMPT`, and with -headless it
-      becomes `claude -p PROMPT` or `opencode run --standalone PROMPT`
-    - <saveDir>/run-args (default ~/.config/code-it/run-args), if it exists, holds run
-      arguments for every run, like devcontainer.json's runArgs: one argument per line,
-      not quoted; blank lines and lines starting with # are ignored. e.g.
-          # Behind the office proxy
-          -e
-          HTTPS_PROXY
-          --dns=10.0.0.2
-      They come before -environment, -envFile and -runArgs, which come after Code-It's
-      own, so with docker a later -e of the same name wins.
-    - Git author name and email are automatically captured from environment or git config
-    - Volume mounts preserve the selected agent's state between container runs, so you
-      can destroy the container and create a new one without logging in again. Only
-      the paths in AGENT_STATE_DIRS and AGENT_STATE_FILES of agents/<name>/config are
-      mounted, under <saveDir> (or <saveDir>/AGENT_SAVE_SUBDIR, e.g. for opencode,
-      whose state lives under opencode-v2/)
-    - Under Apple's container runtime (each container runs in its own VM), only one
-      container at a time may use an agent's AGENT_EXCLUSIVE_DIRS (SQLite WAL databases
-      cannot be shared across VMs). When another Apple container run is using them,
-      Code-It warns and mounts a copy of its own, <saveDir>/.code-it-instances/<agent>/<n>/...,
-      with the agent's credentials (AGENT_EXCLUSIVE_CARRY) copied in. Sessions made there
-      stay in that copy. Under Docker and wslc, containers share one Linux kernel and
-      share agent state directly.
-    - Alternatively, use ANTHROPIC_API_KEY (claude) or a provider API key env var (opencode)
-      to avoid volume mounts for credentials
-    - Host package caches are mounted read-only (never written) for the package
-      repos in -packageCaches when a cache is found, so downloads are reused:
-        NuGet: ~/.nuget/packages-host (a fallbackPackageFolder). Looked up, in order,
-               from the NUGET_PACKAGES env var, the globalPackagesFolder setting in
-               the user-level NuGet.Config, and the default ~/.nuget/packages
-        npm:   ~/.npm-host, seeded into the container's own ~/.npm at startup
-        Bun:   ~/.bun-host, seeded into ~/.bun/install/cache at startup
+      not say: the agent, the toolchain, -trustWorkDir and -runtime. Parameters
+      always win over them.
+    - <saveDir>/run-args (default ~/.config/code-it/run-args), if it exists, holds
+      run arguments for every run, one per line; # lines and blank lines are ignored.
+    - Only the selected agent's AGENT_STATE_DIRS and AGENT_STATE_FILES are mounted
+      from <saveDir>, so logins and sessions persist across containers. Under Apple's
+      container runtime, a concurrent run gets its own copy of AGENT_EXCLUSIVE_DIRS.
+    - Git author name and email are captured from the environment or git config.
+    - Details, including what each mount holds: docs/running.md
 
 .LINK
     https://docs.docker.com/engine/reference/commandline/run/
 #>
-
-#   What each mount preserves:
-#   +--------------------------+----------------------------------------------------------------+
-#   |          Mount           |                            Contains                            |
-#   +--------------------------+----------------------------------------------------------------+
-#   | ~/.claude/               | Credentials (.credentials.json), settings, permissions, memory |
-#   +--------------------------+----------------------------------------------------------------+
-#   | ~/.claude.json           | OAuth session data, MCP configs, theme/editor preferences      |
-#   +--------------------------+----------------------------------------------------------------+
-#   | ~/.config/opencode/      | OpenCode configuration (opencode.json, etc.)                  |
-#   | ~/.local/share/opencode/ | OpenCode data and auth (auth.json, etc.)                       |
-#   +--------------------------+----------------------------------------------------------------+
 
 # PositionalBinding is off so that arguments meant for the coding agent, which often
 # look like parameters (e.g. --continue), all land in $agentArgs instead of being bound

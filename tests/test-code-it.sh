@@ -196,8 +196,20 @@ assert_contains "--help documents the -- separator" "$out" "-- AGENT-ARGS..."
 assert_contains "--help documents --locale" "$out" "--locale, -l LOCALE"
 [[ "$out" != *--build-image* && "$out" != *--dockerfile-dir* ]]; assert "--help no longer offers building" "$?"
 assert_contains "--help documents the remembered toolchain default" "$out" "SAVE-DIR/image-history"
+assert_contains "--help points to --list-toolchains" "$out" "--list-toolchains lists the toolchains"
+assert_contains "--help points to docs/running.md" "$out" "docs/running.md"
+[[ "$out" != *"(alias llvm)"* && "$out" != *"Known: nuget"* ]]; assert "--help has no hand-written toolchain or cache list" "$?"
+[[ "$out" != *"mapped now"* ]]; assert "--help does not talk about how ports used to be mapped" "$?"
 out=$(PATH="$stub_docker:$PATH" "$script_dir/code-it-build.sh" --help)
 assert_contains "code-it-build --help documents the no-toolchain default" "$out" "a container with no toolchain"
+[[ "$out" != *"llvm)"* && "$out" != *"Known: nuget"* ]]; assert "code-it-build --help has no hand-written toolchain or cache list" "$?"
+assert_contains "code-it-build --help points to --list-package-caches" "$out" "--list-package-caches lists them"
+[[ -f "$script_dir/docs/running.md" ]]; assert "docs/running.md exists" "$?"
+for agent_config in "$script_dir"/agents/*/config; do
+    agent_first_dir=$( . "$agent_config"; printf '%s' "${AGENT_STATE_DIRS%%:*}" )
+    grep -qF "~/$agent_first_dir/" "$script_dir/docs/running.md"
+    assert "docs/running.md lists the mounts of $(basename "$(dirname "$agent_config")")" "$?"
+done
 
 # ---------------------------------------------------------------------------
 echo "3. Default dry-run with docker: opencode agent, only its state mounted"
